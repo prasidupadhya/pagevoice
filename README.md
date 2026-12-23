@@ -6,7 +6,7 @@ offline after the first listen. Nothing is uploaded.
 
 | | |
 | --- | --- |
-| Website | <https://pagevoice.tech> (app at <https://pagevoice.tech/app/>) |
+| Website | <https://www.pagevoice.tech> (app at <https://www.pagevoice.tech/app/>) |
 | Status | Open beta |
 | Contact | [support@pagevoice.tech](mailto:support@pagevoice.tech) |
 | Source code | This repository, MIT licensed (see [License](#license)) |
@@ -309,11 +309,8 @@ lets the Spanish voices use several threads), long-term caching
 for hashed assets, revalidation for HTML and the service worker, and serves
 `404.html` for unknown paths.
 
-**Known issue.** At the time of writing, `pagevoice.tech` redirects to
-`https://www.pagevoice.tech`, so the canonical links point to an address that
-redirects. Choose one primary host in the Vercel domain settings, make the other
-redirect to it, and update the canonical links to match. See
-[static deployment](docs/static-deployment.md).
+The main address is `www.pagevoice.tech`; `pagevoice.tech` redirects to it.
+See [static deployment](docs/static-deployment.md).
 
 ## Testing
 
