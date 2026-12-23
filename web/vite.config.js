@@ -66,13 +66,31 @@ export default defineConfig(({ command }) => ({
           "**/*.{js,mjs,css,html,svg,woff2,json,png,jpg,webmanifest,txt,xml}",
         ],
         // English and Spanish need the Latin fonts only.
-        globIgnores: ["runtime/**", "**/*-{cyrillic,greek,vietnamese}*"],
+        // The introduction page comes from the network, so it is never out of date.
+        globIgnores: [
+          "runtime/**",
+          "**/*-{cyrillic,greek,vietnamese}*",
+          "index.html",
+          "og-image.png",
+          "screenshots/**",
+          "sw-update.js",
+        ],
+        importScripts: ["/sw-update.js"],
         maximumFileSizeToCacheInBytes: 10 * 1024 * 1024,
         // The reader is a single page under /app/; "/" is the static introduction.
         navigateFallback: "/app/index.html",
         navigateFallbackAllowlist: [/^\/app(?:\/|$)/],
         cleanupOutdatedCaches: true,
         runtimeCaching: [
+          {
+            urlPattern: ({ url, request }) =>
+              request.mode === "navigate" && url.pathname === "/",
+            handler: "NetworkFirst",
+            options: {
+              cacheName: "pagevoice-introduction",
+              networkTimeoutSeconds: 5,
+            },
+          },
           {
             urlPattern: ({ url }) =>
               url.origin === self.location.origin &&

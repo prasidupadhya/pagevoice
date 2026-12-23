@@ -53,3 +53,29 @@ test("reading, search and saved books work offline and send nothing anywhere", a
   expect(requests).toEqual([]);
   expect(errors).toEqual([]);
 });
+
+test("the introduction page is never a stale copy, and still opens offline", async ({
+  page,
+  context,
+}) => {
+  await page.goto("/app/");
+  await controlledByServiceWorker(page);
+  await page.goto("/");
+  await context.route(
+    (url) => url.pathname === "/",
+    async (route) => {
+      const response = await route.fetch();
+      const body = (await response.text()).replace(
+        "<h1>Read it, or",
+        "<h1>Newer:",
+      );
+      await route.fulfill({ response, body });
+    },
+  );
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Newer:");
+  await context.unrouteAll();
+  await context.setOffline(true);
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Newer:");
+});
