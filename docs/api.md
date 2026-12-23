@@ -44,8 +44,7 @@ receive the latest complete snapshot; no volatile event replay buffer is needed.
 Uploads are capped at 100 MB after multipart parsing. This is a trusted local app,
 not an Internet-facing upload service. Stop the server before editing state files.
 XTTS and cloning are removed. Legacy projects/audio remain readable; reanalyze a
-copy and select Edge to prepare new audio. See [quality verification](quality-verification.md)
-for current checks and limitations.
+copy and select Edge to prepare new audio.
 
 ## Voices, casting and compatible speech
 
@@ -94,7 +93,6 @@ Project/SSE data includes `listening` (chapter, buffer=20, pausing), per-chapter
 `ready`, `total`, `contiguous_ready`, and `progress.current_chapter`. Ready sentences
 have versioned WAV URLs and remain accessible while synthesis is running.
 The client enforces a 20-consecutive-sentence initial buffer and plays only forward.
-See [progressive listening verification](progressive-listening.md).
 
 ## Source-grounded book analysis
 
@@ -147,7 +145,7 @@ Default local requests remain same-origin and unauthenticated on loopback. Hoste
 mode requires `Authorization: Bearer <PAGEVOICE_ACCESS_TOKEN>` for all routes
 except `/api/health` and valid signed media GETs. Health includes `hosted: boolean`.
 Exact configured origins receive CORS headers; wildcards are rejected. OPTIONS is
-available to allowed origins without a token. See [deployment](deployment.md).
+available to allowed origins without a token. See [deployment](../legacy/hosted-backend/DEPLOYMENT.md).
 
 Returned audio/download URLs may contain `expires` and `signature`. Preserve their
 query strings and resolve relative URLs against `VITE_API_BASE_URL`. They authorize

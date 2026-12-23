@@ -8,9 +8,9 @@ integration, no API key handling, and no model calls.
 
 - Import PDF (text layer) and EPUB files in the browser. Scanned PDFs are read
   with on-device text recognition, fetched the first time it is needed.
-- Read with sections, bookmarks, themes, text size and line width, and focus mode.
-- Listen with voices that run on your device (Kokoro for English and Spanish, Piper for Spanish).
-  No text is sent anywhere. Speed, sleep timer, and sentence-level control.
+- Read with sections, bookmarks, themes, typeface, text size and line width, and focus mode.
+- Listen with [voices](voices.md) that run on your device. No text is sent anywhere.
+  Speed, sleep timer, and sentence-level control.
 - Keyword search across the book, with citations to sections and sentences.
 - Library storage in the browser, and backup and restore as ZIP files.
 
@@ -75,5 +75,4 @@ would break that guarantee for the text it sends, so the design must keep these 
 ## Other planned work
 
 - Verify Safari (WebKit) behaviour in offline reload and storage on real devices.
-- Make the Python power mode's documentation match its current status.
 - Add accessibility testing with assistive technology, beyond automated checks.

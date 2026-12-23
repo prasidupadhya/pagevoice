@@ -1,27 +1,16 @@
 # Documentation
 
-- [Static offline reader: usage and privacy](../README.md)
-- [Roadmap: what exists today and what is planned (including Claude)](roadmap.md)
-- [Static Vercel deployment (no environment variables)](static-deployment.md)
-- [Browser implementation audit and plan](static-reader-plan.md)
-- [Browser design notes](static-design.md)
-- [Browser verification, measurements and limits](static-verification.md)
+**The website**
+
+- [README](../README.md): what PageVoice is, how to run it, privacy and limits
+- [Voices](voices.md): how the voices were chosen, with measurements
+- [Design](design.md): the rules behind the interface
+- [Deployment](static-deployment.md): Vercel, headers and a release checklist
+- [Roadmap](roadmap.md): what exists today and what is planned
+
+**The optional Python tool**
+
 - [Python power mode](python-power-mode.md)
-
-## Historical local server documentation
-
-These documents describe the optional Python mode or earlier web implementations.
-The current website does not connect to a server or PocketBase.
-
-- [Repository findings before implementation](findings.md)
-- [HTTP API and local analysis endpoints](api.md)
-- [Earlier split frontend/backend deployment](deployment.md)
-- [PocketBase fit assessment](pocketbase-fit.md)
-- [Retrieval evaluation corpus, numbers and limitations](rag-eval.md)
-- [Reader design system and reference notes](design.md)
-- [Exact verification commands and results](verification.md)
-- [Security model and safety limits](security.md)
-- [Historical Phase 2 test record](phase2-verification.md)
-
-The older reports preserve their original observations. Use
-`static-verification.md` for the current browser implementation.
+- [Local API](api.md)
+- [Security model](security.md)
+- [Retrieval evaluation](rag-eval.md)

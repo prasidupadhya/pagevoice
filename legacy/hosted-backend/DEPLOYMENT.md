@@ -1,12 +1,8 @@
 > **Historical.** This describes an earlier hosted design (PocketBase and a Python
-> server). The current website is static and does not use it. The Docker and Compose
-> files now live in [`legacy/hosted-backend`](../legacy/hosted-backend/README.md).
-> Commands below assume that folder.
+> server). The current website is static and does not use it. Commands below run
+> in this folder.
 
 # Deploy PageVoice for private guest libraries
-
-See [the verification report](pocketbase-verification.md) for measured checks and
-the remaining live-host setup.
 
 PageVoice needs three processes: a static React site on Vercel, PocketBase for browser-specific guest identity and library metadata, and the Python/FFmpeg worker for book files, OCR, sentence audio, and M4B/MP3. Vercel hosts only the static site. Book files and audio persist on the worker volume, **not** in PocketBase or Vercel. The two server processes can run on one VPS/container host, but need separate persistent volumes. Keep a single PageVoice worker per volume.
 
@@ -23,7 +19,7 @@ PAGEVOICE_ALLOWED_ORIGINS=https://reader.example.com
 PB_ALLOWED_ORIGINS=https://reader.example.com
 ```
 
-Generate the media secret with `openssl rand -hex 32`; keep it out of Git and Vercel. `docker compose up --build -d` builds the pinned PocketBase 0.40.4 and Python images and starts both with separate named volumes. Compose binds ports 8765 and 8090 to **host loopback**. Use the example [Caddyfile](../deploy/Caddyfile.example) to terminate HTTPS for the API and PocketBase on separate domains. Point their DNS records at this host. Do not expose the raw Compose ports publicly. A host platform that offers HTTPS routing and durable volumes can replace Caddy/Compose, but must preserve the same origins, volumes, and single-worker rule.
+Generate the media secret with `openssl rand -hex 32`; keep it out of Git and Vercel. `docker compose up --build -d` builds the pinned PocketBase 0.40.4 and Python images and starts both with separate named volumes. Compose binds ports 8765 and 8090 to **host loopback**. Use the example [Caddyfile](deploy/Caddyfile.example) to terminate HTTPS for the API and PocketBase on separate domains. Point their DNS records at this host. Do not expose the raw Compose ports publicly. A host platform that offers HTTPS routing and durable volumes can replace Caddy/Compose, but must preserve the same origins, volumes, and single-worker rule.
 
 Check `https://api.example.com/api/health` and `https://identity.example.com/api/health`. The PocketBase migration creates `guests` and owner-locked `books` collections automatically at startup. Its API rules enforce owner-only list/view/update/delete. The PageVoice API independently verifies the PocketBase token and owner for project, SSE, storage, delete, and restore routes. Short-lived signed URLs grant read-only access to one audio/media path; treat copied URLs as temporary download links.
 

@@ -25,6 +25,5 @@ secrets and a public HTTPS origin that this project does not provide.
 
 Build paths are relative to this folder. Compose commands must run here, for example
 `docker compose -f docker-compose.yml up`. Compose reads a `.env` file from this folder.
-See [`../../.env.example`](../../.env.example) for the variable names. Historical
-notes are in [docs/deployment.md](../../docs/deployment.md) and
-[docs/pocketbase-fit.md](../../docs/pocketbase-fit.md).
+See [`../../.env.example`](../../.env.example) for the variable names. The steps
+are in [DEPLOYMENT.md](DEPLOYMENT.md).
