@@ -31,13 +31,16 @@ def split_sentences(text, language):
             word = before[1] if before else ''
             following = text[end:].lstrip()
             if following and re.fullmatch(r'(?:\d+|[IVXLCDM]+)[.]',text[start:end].strip()): continue
-            if following and word.lower() in HONORIFICS[language]: continue
+            # "No. 5" is an abbreviation; "He said no. She left." is not.
+            if following and word.lower() in HONORIFICS[language] and (word.lower() != 'no' or following[0].isdigit()): continue
             if following and re.search(r'(?:\b[A-Z]\.)+[A-Z]$',text[:position]): continue
             if following and following[0].isdigit() and word.lower() in {'jan','feb','mar','apr','jun','jul','aug','sep','sept','oct','nov','dec','ene','abr','ago','dic'}: continue
             if len(word)==1 and word.isupper() and following and following[0].isupper(): continue
             if word.lower() in {'etc','cf','incl'} and following and (following[0].islower() or following[0] in ',;:'): continue
             if punctuation.startswith('...') and following and following[0].islower(): continue
         if text[end:].lstrip().startswith((',', ';', ':')): continue
+        # “Why?” asked the boy. The sentence goes on after the quotation.
+        if punctuation[-1] in """”»"'’""" and re.match(r'\s[^\W\d_]', text[end:]) and text[end+1].islower(): continue
         value = text[start:end].strip()
         if value: result.append(value)
         start = end
