@@ -1,14 +1,168 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PageVoice credits and licenses</title><style>body{font:18px/1.6 Georgia,serif;max-width:72ch;margin:auto;padding:2rem;background:#f5efe1;color:#28251e}a{color:#713f21}h1,h2{line-height:1.2}table{border-collapse:collapse;font:16px/1.5 system-ui}td,th{text-align:left;padding:.65rem;border-bottom:1px solid #b8ac95}code{overflow-wrap:anywhere}small{font-size:.9em}</style><h1>Credits and licenses</h1><p>Reading, search, document processing and narration all run in your browser. The voices are fixed model files fetched once, the first time you listen, and checked against pinned hashes. No text from your books is part of any request.</p><p>Speech is generated. Voices do not imply the participation or endorsement of a real speaker. Use audio lawfully and respect the copyright of the book.</p><h2>Voices</h2><table><thead><tr><th>Component</th><th>License and source</th></tr></thead><tbody>
-<tr><td>Kokoro-82M, English (US, UK) and Spanish voice styles</td><td>Apache-2.0. <a href="https://huggingface.co/hexgrad/Kokoro-82M">hexgrad</a>, <a href="https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX">ONNX conversion</a> (8-bit). <a href="notices/kokoro-Apache-2.0.txt">License</a>.</td></tr>
-<tr><td>Piper DaveFX, Spain Spanish</td><td>MIT voice repository; CC0 speech dataset. <a href="notices/Piper-DaveFX-MODEL_CARD.txt">Model card</a>, <a href="https://huggingface.co/rhasspy/piper-voices/tree/c10ece1aade47bb51c153c893d14e5bf8e5b7117/es/es_ES/davefx/medium">Pinned weights and source</a>.</td></tr>
-<tr><td>Piper Sharvard, two Spain Spanish speakers</td><td>MIT voice repository; CC-BY-3.0 corpus. Attribution: Vincent Aubanel, Maria Luisa García Lecumberri and Martin Cooke, <a href="https://doi.org/10.7488/ds/75">Sharvard corpus</a>. <a href="notices/Piper-Sharvard-MODEL_CARD.txt">Model card</a>.</td></tr></tbody></table>
-<h2>Text recognition</h2><table><thead><tr><th>Component</th><th>License and source</th></tr></thead><tbody>
-<tr><td>English and Spanish OCR data</td><td>Apache-2.0. <a href="https://github.com/tesseract-ocr/tessdata">Tesseract tessdata</a>, integer LSTM data distributed by @tesseract.js-data/eng and /spa 1.0.0. <a href="notices/tesseract-Apache-2.0.txt">License</a>.</td></tr></tbody></table>
-<h2>Runtimes and redistribution</h2><p>Model licenses and library licenses are separate. PageVoice's original code is MIT; downloaded third-party software retains its own license.</p><ul>
-<li>kokoro-js 1.2.1 and phonemizer 1.2.1: Apache-2.0 wrappers (<a href="notices/phonemizer-Apache-2.0.txt">notice</a>). The compiled eSpeak NG component is <a href="notices/GPL-3.0.txt">GPL-3.0</a>. <a href="https://github.com/xenova/phonemizer.js">Phonemizer source/build instructions</a>, <a href="https://github.com/espeak-ng/espeak-ng">eSpeak NG source</a>.</li>
-<li>@diffusionstudio/piper-wasm 1.0.0: MIT wrapper (<a href="notices/piper-wrapper-MIT-NOTICE.txt">notice</a>). Piper phonemizer and eSpeak NG include GPL-3.0 components. <a href="https://github.com/diffusion-studio/piper-wasm">Wrapper source</a>, <a href="https://github.com/rhasspy/piper-phonemize">Piper phonemizer source</a>. PageVoice adds an ES-module export line; the build script records the exact bytes and hash.</li>
-<li>ONNX Runtime Web 1.30.0, plus Transformers.js's pinned 1.22.0-dev runtime: <a href="notices/onnxruntime-MIT.txt">MIT</a>. <a href="https://github.com/microsoft/onnxruntime">Source</a>. Transformers.js 3.8.1: <a href="notices/transformers-Apache-2.0.txt">Apache-2.0</a>.</li>
-<li>pdf.js 6.3.289 and Tesseract.js 7.0.0: <a href="notices/pdfjs-Apache-2.0.txt">Apache-2.0</a>, <a href="https://github.com/mozilla/pdf.js">PDF source</a>, <a href="https://github.com/naptha/tesseract.js">OCR source</a>.</li>
-<li>React / ReactDOM 19.3.0, xmldom 0.9.12: MIT. JSZip 3.10.2: MIT or GPL-3.0; PageVoice uses it under MIT. <a href="notices/react-MIT.txt">React notice</a>, <a href="notices/xmldom-MIT.txt">xmldom notice</a>, <a href="notices/jszip-MIT-or-GPL-3.0.txt">JSZip notice</a>.</li>
-<li>Newsreader, Fraunces and Geist, self-hosted: SIL OFL-1.1. <a href="newsreader.txt">Newsreader notice</a>, <a href="fraunces.txt">Fraunces notice</a>, <a href="geist.txt">Geist notice</a>.</li>
-</ul><p>Exact model revisions, file sizes and SHA-256 hashes are checked into <code>web/src/offline/model-assets.json</code>. Runtime versions are pinned in the npm lockfile and hashes in <code>runtime-assets.json</code>. Voices are fetched the first time you listen, and text recognition the first time you import a scanned PDF.</p><p><a href="/">Back to PageVoice</a></p></html>
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Credits and licenses · PageVoice</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --paper: light-dark(#fdfdfb, #141518);
+        --ink: light-dark(#17181c, #ecebe6);
+        --muted: light-dark(#5a5c64, #a7a8ae);
+        --line: light-dark(#dcdcd6, #33353c);
+      }
+      body {
+        max-width: 44rem;
+        margin: 0 auto;
+        padding: 24px 16px 72px;
+        background: var(--paper);
+        color: var(--ink);
+        font:
+          1.0625rem/1.6 system-ui,
+          sans-serif;
+      }
+      h1,
+      h2 {
+        font-family: Georgia, serif;
+        line-height: 1.15;
+        text-wrap: balance;
+      }
+      h1 {
+        margin: 48px 0 24px;
+        font-size: 2.5rem;
+      }
+      h2 {
+        margin: 48px 0 8px;
+        font-size: 1.5rem;
+      }
+      a {
+        color: inherit;
+        text-underline-offset: 3px;
+      }
+      dt {
+        padding-top: 16px;
+        border-top: 1px solid var(--line);
+        font-weight: 650;
+      }
+      dd {
+        margin: 0 0 16px;
+        color: var(--muted);
+      }
+      code {
+        overflow-wrap: anywhere;
+      }
+    </style>
+  </head>
+  <body>
+    <a href="/">PageVoice</a>
+    <main>
+      <h1>Credits and licenses</h1>
+      <p>
+        PageVoice’s own code is under the MIT license. The voices and libraries
+        below keep their own licenses.
+      </p>
+      <p>
+        The speech is generated. A voice does not imply that a real speaker took
+        part or approves. Respect the copyright of the books you listen to.
+      </p>
+
+      <h2>Voices</h2>
+      <dl>
+        <dt>English: Phonon 31M, by Gradium</dt>
+        <dd>
+          <a href="https://huggingface.co/gradium/phonon-31m-en">Model</a> and
+          <a href="https://huggingface.co/gradium/phonon-voices">voices</a>:
+          <a href="notices/voices-Apache-2.0.txt">Apache-2.0</a>. The runtime,
+          <a href="https://www.npmjs.com/package/phonon-tts">phonon-tts</a>, is
+          used under <a href="notices/phonon-MIT.txt">MIT</a>, with
+          <a href="notices/phonon-third-party.txt">third-party notices</a>.
+        </dd>
+        <dt>Spanish, Dora and Alex: Kokoro-82M, by hexgrad</dt>
+        <dd>
+          <a href="https://huggingface.co/hexgrad/Kokoro-82M">Model</a> and
+          <a href="https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX"
+            >8-bit ONNX conversion</a
+          >: <a href="notices/voices-Apache-2.0.txt">Apache-2.0</a>.
+        </dd>
+        <dt>Spanish, Sharvard: Piper</dt>
+        <dd>
+          <a
+            href="https://huggingface.co/rhasspy/piper-voices/tree/c10ece1aade47bb51c153c893d14e5bf8e5b7117/es/es_ES/sharvard/medium"
+            >Voice</a
+          >: MIT (<a href="notices/Piper-Sharvard-MODEL_CARD.txt">model card</a
+          >). Speech data: CC BY 3.0, the
+          <a href="https://doi.org/10.7488/ds/75">Sharvard corpus</a> by Vincent
+          Aubanel, Maria Luisa García Lecumberri and Martin Cooke.
+        </dd>
+      </dl>
+
+      <h2>Text recognition</h2>
+      <dl>
+        <dt>Tesseract, English and Spanish</dt>
+        <dd>
+          <a href="https://github.com/tesseract-ocr/tessdata">Language data</a>
+          and
+          <a href="https://github.com/naptha/tesseract.js">Tesseract.js 7.0.0</a
+          >: <a href="notices/tesseract-Apache-2.0.txt">Apache-2.0</a>.
+        </dd>
+      </dl>
+
+      <h2>Typefaces</h2>
+      <dl>
+        <dt>Literata and Atkinson Hyperlegible Next</dt>
+        <dd>
+          SIL Open Font License 1.1:
+          <a href="notices/literata-OFL-1.1.txt">Literata</a>,
+          <a href="notices/atkinson-hyperlegible-next-OFL-1.1.txt">Atkinson</a>.
+        </dd>
+      </dl>
+
+      <h2>Libraries</h2>
+      <dl>
+        <dt>eSpeak NG and Piper phonemizer</dt>
+        <dd>
+          <a href="notices/GPL-3.0.txt">GPL-3.0</a>. Source:
+          <a href="https://github.com/espeak-ng/espeak-ng">eSpeak NG</a>,
+          <a href="https://github.com/rhasspy/piper-phonemize"
+            >Piper phonemizer</a
+          >. Compiled to WebAssembly by
+          <a href="https://github.com/diffusion-studio/piper-wasm"
+            >@diffusionstudio/piper-wasm 1.0.0</a
+          >
+          (<a href="notices/piper-wrapper-MIT-NOTICE.txt">MIT wrapper</a>).
+          PageVoice adds one line that exports it as a module.
+        </dd>
+        <dt>ONNX Runtime Web 1.31.1</dt>
+        <dd><a href="notices/onnxruntime-MIT.txt">MIT</a>.</dd>
+        <dt>pdf.js 6.5.438</dt>
+        <dd><a href="notices/pdfjs-Apache-2.0.txt">Apache-2.0</a>.</dd>
+        <dt>React and React DOM 19.3.0</dt>
+        <dd>
+          <a href="notices/react-MIT.txt">MIT</a>,
+          <a href="notices/react-dom-MIT.txt">MIT</a>.
+        </dd>
+        <dt>TanStack Virtual 3.14.13</dt>
+        <dd><a href="notices/tanstack-virtual-MIT.txt">MIT</a>.</dd>
+        <dt>Lucide icons 1.96.0</dt>
+        <dd><a href="notices/lucide-ISC.txt">ISC</a>.</dd>
+        <dt>xmldom 0.9.12</dt>
+        <dd><a href="notices/xmldom-MIT.txt">MIT</a>.</dd>
+        <dt>JSZip 3.10.2</dt>
+        <dd>
+          Used under MIT (<a href="notices/jszip-MIT-or-GPL-3.0.txt"
+            >MIT or GPL-3.0</a
+          >).
+        </dd>
+      </dl>
+      <p>
+        Exact model versions, sizes and SHA-256 hashes are in
+        <a
+          href="https://github.com/prasidupadhya/pagevoice/blob/main/web/src/offline/model-assets.json"
+          ><code>model-assets.json</code></a
+        >.
+      </p>
+    </main>
+  </body>
+</html>

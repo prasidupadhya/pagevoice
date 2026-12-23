@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
-import { mkdir, writeFile } from "node:fs/promises";
+import { writeFile } from "node:fs/promises";
 import { fixture, upload } from "./helpers";
 const THEME_NAMES = { light: "Light", sepia: "Paper", dark: "Night" };
 async function setTheme(page, theme) {
@@ -18,7 +18,6 @@ test("shelf and reader work at four sizes and three themes with keyboard dialogs
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await mkdir("../docs/screenshots/static", { recursive: true });
   await page.goto("/app/");
   await expect(page.locator(".empty-room")).toBeVisible();
   const audits = [];
@@ -27,7 +26,7 @@ test("shelf and reader work at four sizes and three themes with keyboard dialogs
     for (const width of [360, 375, 768, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       await page.screenshot({
-        path: `../docs/screenshots/static/empty-${theme}-${width}.png`,
+        path: `test-results/artifacts/empty-${theme}-${width}.png`,
         fullPage: true,
       });
       expect(
@@ -57,7 +56,7 @@ test("shelf and reader work at four sizes and three themes with keyboard dialogs
   await upload(page, fixture("native-text.pdf"));
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.screenshot({
-    path: "../docs/screenshots/static/shelf-dark-1440.png",
+    path: "test-results/artifacts/shelf-dark-1440.png",
     fullPage: true,
   });
   await page
@@ -72,7 +71,7 @@ test("shelf and reader work at four sizes and three themes with keyboard dialogs
     for (const width of [360, 375, 768, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       await page.screenshot({
-        path: `../docs/screenshots/static/reader-${theme}-${width}.png`,
+        path: `test-results/artifacts/reader-${theme}-${width}.png`,
         fullPage: true,
       });
       expect(
@@ -132,10 +131,42 @@ test("shelf and reader work at four sizes and three themes with keyboard dialogs
   await expect(
     page.getByRole("button", { name: "Volver a la biblioteca", exact: true }),
   ).toBeVisible();
-  await mkdir("test-results/artifacts", { recursive: true });
   await writeFile(
     "test-results/artifacts/accessibility.json",
     JSON.stringify(audits, null, 2),
   );
   expect(audits.flatMap((a) => a.violations)).toEqual([]);
+});
+
+test("the public pages are accessible, and the voice sample plays", async ({
+  page,
+}) => {
+  for (const path of ["/", "/404.html", "/licenses/credits.html"])
+    for (const width of [360, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(path);
+      const { violations } = await new AxeBuilder({ page })
+        .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
+        .analyze();
+      expect(violations).toEqual([]);
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth > innerWidth,
+        ),
+      ).toBe(false);
+    }
+  await page.goto("/");
+  await page.getByRole("button", { name: "Play the sample" }).click();
+  // The mark moves on when the voice reaches the second sentence.
+  await expect(page.locator("blockquote[lang=en] .lit")).toContainText(
+    "gilded",
+    {
+      timeout: 20000,
+    },
+  );
+  await page.getByRole("button", { name: "Español", exact: true }).click();
+  await expect(page.locator(".sample blockquote[lang=es]")).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Pause the sample" }),
+  ).toBeVisible();
 });

@@ -1,12 +1,36 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Type, Minus, Plus } from "lucide-react";
-
-import { TEXT_SIZES, THEMES, WIDTHS } from "./prefs";
+import { FONTS, TEXT_SIZES, THEMES, WIDTHS } from "./prefs";
 const WIDTH_LABELS = {
   narrow: "widthNarrow",
   medium: "widthMedium",
   wide: "widthWide",
 };
+
+const FONT_LABELS = { serif: "fontBook", sans: "fontClear" };
+
+function Choice({ legend, options, value, onChange }) {
+  const name = useId();
+  return (
+    <fieldset>
+      <legend>{legend}</legend>
+      <div className="segmented">
+        {options.map(([option, label]) => (
+          <label key={option} data-option={option}>
+            <input
+              type="radio"
+              name={name}
+              value={option}
+              checked={value === option}
+              onChange={() => onChange(option)}
+            />
+            <span>{label}</span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
 
 /** Disclosure popover for reading appearance and interface language. */
 export default function DisplayMenu({ prefs, setPref, t }) {
@@ -38,74 +62,58 @@ export default function DisplayMenu({ prefs, setPref, t }) {
     <div className="popover-root" ref={root}>
       <button
         ref={button}
-        className="ghost header-button"
+        className="icon-button"
         aria-expanded={open}
-        aria-controls={id}
+        aria-controls={open ? id : undefined}
         aria-label={t("display")}
+        title={t("display")}
         onClick={() => setOpen(!open)}
       >
-        <Type size={18} aria-hidden="true" />
-        <span className="header-label">{t("display")}</span>
+        <Type size={20} />
       </button>
       {open && (
-        <div className="popover display-menu" id={id}>
-          <fieldset>
-            <legend>{t("theme")}</legend>
-            <div className="segmented">
-              {THEMES.map((theme) => (
-                <label key={theme} data-theme-swatch={theme}>
-                  <input
-                    type="radio"
-                    name={`${id}-theme`}
-                    value={theme}
-                    checked={prefs.theme === theme}
-                    onChange={() => setPref("theme", theme)}
-                  />
-                  <span>{t(theme)}</span>
-                </label>
-              ))}
-            </div>
-          </fieldset>
+        <div className="popover" id={id}>
+          <Choice
+            legend={t("theme")}
+            options={THEMES.map((v) => [v, t(v)])}
+            value={prefs.theme}
+            onChange={(v) => setPref("theme", v)}
+          />
+          <Choice
+            legend={t("typeface")}
+            options={FONTS.map((v) => [v, t(FONT_LABELS[v])])}
+            value={prefs.font}
+            onChange={(v) => setPref("font", v)}
+          />
           <fieldset>
             <legend>{t("textSize")}</legend>
             <div className="stepper">
               <button
-                className="icon-button small"
+                className="icon-button"
                 aria-label={t("smallerText")}
                 disabled={size <= 0}
                 onClick={() => setPref("textSize", TEXT_SIZES[size - 1])}
               >
-                <Minus size={16} />
+                <Minus size={18} />
               </button>
               <output aria-live="polite">{prefs.textSize}px</output>
               <button
-                className="icon-button small"
+                className="icon-button"
                 aria-label={t("largerText")}
                 disabled={size >= TEXT_SIZES.length - 1}
                 onClick={() => setPref("textSize", TEXT_SIZES[size + 1])}
               >
-                <Plus size={16} />
+                <Plus size={18} />
               </button>
             </div>
           </fieldset>
-          <fieldset>
-            <legend>{t("lineWidth")}</legend>
-            <div className="segmented">
-              {WIDTHS.map((width) => (
-                <label key={width}>
-                  <input
-                    type="radio"
-                    name={`${id}-width`}
-                    value={width}
-                    checked={prefs.width === width}
-                    onChange={() => setPref("width", width)}
-                  />
-                  <span>{t(WIDTH_LABELS[width])}</span>
-                </label>
-              ))}
-            </div>
-          </fieldset>
-          <label className="menu-select">
+          <Choice
+            legend={t("lineWidth")}
+            options={WIDTHS.map((v) => [v, t(WIDTH_LABELS[v])])}
+            value={prefs.width}
+            onChange={(v) => setPref("width", v)}
+          />
+          <label>
             {t("interface")}
             <select
               aria-label={t("interface")}

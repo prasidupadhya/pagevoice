@@ -1,14 +1,82 @@
 {
-  "kokoro": {
-    "id": "onnx-community/Kokoro-82M-v1.0-ONNX",
-    "revision": "1939ad2a8e416c0acfeecc08a694d14ef25f2231",
+  "phonon": {
     "assets": [
       {
-        "url": "https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/1939ad2a8e416c0acfeecc08a694d14ef25f2231/config.json",
-        "path": "config.json",
-        "size": 44,
-        "sha256": "df34b4f930b23447cd4dc410fabfb42eb3f24e803e6c3f97d618fb359380a36f"
+        "url": "https://huggingface.co/gradium/phonon-31m-en/resolve/92741c5b07d085ff840e26fea8ce43110b87852f/model.q8.gguf",
+        "path": "model.q8.gguf",
+        "size": 64512352,
+        "sha256": "a7d9aad2cd6dc66473f24a08bc6d2939030ef4d751ef82349361fbef3272dbae"
       },
+      {
+        "url": "https://huggingface.co/gradium/phonon-31m-en/resolve/92741c5b07d085ff840e26fea8ce43110b87852f/tokenizer.json",
+        "path": "tokenizer.json",
+        "size": 277967,
+        "sha256": "691a00068fa7b989f2f3e5ae5daa2d1a5bb319f2d5360deafcfb19a8bb6e7936"
+      },
+      {
+        "url": "https://huggingface.co/gradium/phonon-31m-en/resolve/92741c5b07d085ff840e26fea8ce43110b87852f/config.json",
+        "path": "config.json",
+        "size": 4634,
+        "sha256": "b5d0f88353638370d94035b7d73d7d6577c0554d78f8d7ecfd40490aae39ae85"
+      },
+      {
+        "url": "https://huggingface.co/gradium/phonon-voices/resolve/6eb682034a8b7ddf8b0cc14664975b93f1bcb403/voices/bXwrkHhURL1VFJdG.safetensors",
+        "path": "hadley.safetensors",
+        "size": 256136,
+        "sha256": "a879938aa9a2df0a8220bdadef88137929f71e887bd91e7db205bd5fa11661d2"
+      },
+      {
+        "url": "https://huggingface.co/gradium/phonon-voices/resolve/6eb682034a8b7ddf8b0cc14664975b93f1bcb403/voices/4SZHfMpw-p46Ywgs.safetensors",
+        "path": "harper.safetensors",
+        "size": 256136,
+        "sha256": "6b3da6e2d796a20c51af892c482bd6509fb88267a221aff83c870843dee2a123"
+      },
+      {
+        "url": "https://huggingface.co/gradium/phonon-voices/resolve/6eb682034a8b7ddf8b0cc14664975b93f1bcb403/voices/vjFyp2BcCyTlUmYb.safetensors",
+        "path": "everly.safetensors",
+        "size": 256136,
+        "sha256": "958ea94da14f46dd48c7f64adac11ed2ad2aa45f7ccd165dfebab5272664402e"
+      },
+      {
+        "url": "https://huggingface.co/gradium/phonon-voices/resolve/6eb682034a8b7ddf8b0cc14664975b93f1bcb403/voices/LMDIYE0Oa377Qh6Z.safetensors",
+        "path": "easton.safetensors",
+        "size": 256136,
+        "sha256": "45c582673cb20edb04ddcca2b5a8865ddfb0a82599efadb269021e87d20fbdd4"
+      },
+      {
+        "url": "https://huggingface.co/gradium/phonon-voices/resolve/6eb682034a8b7ddf8b0cc14664975b93f1bcb403/voices/0zLApsZfVLLNaEGl.safetensors",
+        "path": "trevor.safetensors",
+        "size": 256136,
+        "sha256": "dc1341c8937af5534e6bbcc5c0fc5e7c10312229b59061228074f93683fe2261"
+      },
+      {
+        "url": "https://huggingface.co/gradium/phonon-voices/resolve/6eb682034a8b7ddf8b0cc14664975b93f1bcb403/voices/gfP44RlHwr2kEwk7.safetensors",
+        "path": "bryony.safetensors",
+        "size": 256136,
+        "sha256": "bcc207a73b7885e45b49ab633d3377a10158292e3a7cef9cd6764ad107f1cb9b"
+      },
+      {
+        "url": "https://huggingface.co/gradium/phonon-voices/resolve/6eb682034a8b7ddf8b0cc14664975b93f1bcb403/voices/gDT1nz7Ie36ZhL-C.safetensors",
+        "path": "imogen.safetensors",
+        "size": 256136,
+        "sha256": "1980ab3c35fa98a25b5f3b5e643fd852e14ca8a12a4a26b06aaf1abf2a8c68b1"
+      },
+      {
+        "url": "https://huggingface.co/gradium/phonon-voices/resolve/6eb682034a8b7ddf8b0cc14664975b93f1bcb403/voices/YyKcxPG7iIgS3jsK.safetensors",
+        "path": "hugh.safetensors",
+        "size": 256136,
+        "sha256": "3169d74b47a54d1eb15e4c243f56393abe9fe90c7e1c308ecf96ee67618b152a"
+      },
+      {
+        "url": "https://huggingface.co/gradium/phonon-voices/resolve/6eb682034a8b7ddf8b0cc14664975b93f1bcb403/voices/zUCxzrOrugTSis03.safetensors",
+        "path": "edwin.safetensors",
+        "size": 256136,
+        "sha256": "ff1d0735b8b45710462b1d1f846da040f970c6eb62c7c2f36dbfb8e5bde74f1e"
+      }
+    ]
+  },
+  "kokoro": {
+    "assets": [
       {
         "url": "https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/1939ad2a8e416c0acfeecc08a694d14ef25f2231/tokenizer.json",
         "path": "tokenizer.json",
@@ -16,50 +84,36 @@
         "sha256": "77a02c8e164413299b4b4c403b14f8e0e1c1b727db4d46a09d6327b861060a34"
       },
       {
-        "url": "https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/1939ad2a8e416c0acfeecc08a694d14ef25f2231/tokenizer_config.json",
-        "path": "tokenizer_config.json",
-        "size": 113,
-        "sha256": "be1cb066d6ef6b074b3f15e6a6dd21ac88ff3cdaedf325f0aaed686c70f75d20"
-      },
-      {
         "url": "https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/1939ad2a8e416c0acfeecc08a694d14ef25f2231/onnx/model_quantized.onnx",
-        "path": "onnx/model_quantized.onnx",
+        "path": "model_quantized.onnx",
         "size": 92361116,
         "sha256": "fbae9257e1e05ffc727e951ef9b9c98418e6d79f1c9b6b13bd59f5c9028a1478"
-      }
-    ]
-  },
-  "piper": {
-    "id": "rhasspy/piper-voices",
-    "revision": "c10ece1aade47bb51c153c893d14e5bf8e5b7117",
-    "assets": [
-      {
-        "url": "https://huggingface.co/rhasspy/piper-voices/resolve/c10ece1aade47bb51c153c893d14e5bf8e5b7117/es/es_ES/davefx/medium/es_ES-davefx-medium.onnx",
-        "path": "es/es_ES/davefx/medium/es_ES-davefx-medium.onnx",
-        "size": 63201294,
-        "sha256": "6658b03b1a6c316ee4c265a9896abc1393353c2d9e1bca7d66c2c442e222a917"
       },
       {
-        "url": "https://huggingface.co/rhasspy/piper-voices/resolve/c10ece1aade47bb51c153c893d14e5bf8e5b7117/es/es_ES/davefx/medium/es_ES-davefx-medium.onnx.json",
-        "path": "es/es_ES/davefx/medium/es_ES-davefx-medium.onnx.json",
-        "size": 4817,
-        "sha256": "0e0dda87c732f6f38771ff274a6380d9252f327dca77aa2963d5fbdf9ec54842"
+        "url": "https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/1939ad2a8e416c0acfeecc08a694d14ef25f2231/voices/ef_dora.bin",
+        "path": "ef_dora.bin",
+        "size": 522240,
+        "sha256": "f66ec66bd295acb18372e37008533a9a3228483ccd294e7538d5d9294ac9a532"
+      },
+      {
+        "url": "https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/1939ad2a8e416c0acfeecc08a694d14ef25f2231/voices/em_alex.bin",
+        "path": "em_alex.bin",
+        "size": 522240,
+        "sha256": "27809e9eafdcbcfff90a3016c697568676531de2a2c39cee29c96c7bd6b83e95"
       }
     ]
   },
   "sharvard": {
-    "id": "rhasspy/piper-voices",
-    "revision": "c10ece1aade47bb51c153c893d14e5bf8e5b7117",
     "assets": [
       {
         "url": "https://huggingface.co/rhasspy/piper-voices/resolve/c10ece1aade47bb51c153c893d14e5bf8e5b7117/es/es_ES/sharvard/medium/es_ES-sharvard-medium.onnx",
-        "path": "es/es_ES/sharvard/medium/es_ES-sharvard-medium.onnx",
+        "path": "sharvard.onnx",
         "size": 76733615,
         "sha256": "40febfb1679c69a4505ff311dc136e121e3419a13a290ef264fdf43ddedd0fb1"
       },
       {
         "url": "https://huggingface.co/rhasspy/piper-voices/resolve/c10ece1aade47bb51c153c893d14e5bf8e5b7117/es/es_ES/sharvard/medium/es_ES-sharvard-medium.onnx.json",
-        "path": "es/es_ES/sharvard/medium/es_ES-sharvard-medium.onnx.json",
+        "path": "sharvard.onnx.json",
         "size": 4903,
         "sha256": "7438c9b699c72b0c3388dae1b68d3f364dc66a2150fe554a1c11f03372957b2c"
       }

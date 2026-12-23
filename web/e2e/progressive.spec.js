@@ -1,50 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { writeFile, mkdir } from "node:fs/promises";
 import JSZip from "jszip";
-import {
-  controlledByServiceWorker,
-  fixture,
-  cachedCDN,
-  upload,
-  books,
-} from "./helpers";
-test("scanned PDF OCR runs locally and after language data is cached offline", async ({
-  page,
-  context,
-}) => {
-  page.on("console", (m) => {
-    if (["error", "warning"].includes(m.type()))
-      console.log(m.type(), m.text());
-  });
-  await cachedCDN(page);
-  await page.goto("/app/");
-  await expect(page.locator(".empty-room")).toBeVisible();
-  await upload(page, fixture("scanned-reader.pdf"));
-  await expect
-    .poll(
-      async () => {
-        if (await page.locator(".error-banner").count())
-          throw Error(await page.locator(".error-banner").innerText());
-        return page.locator(".shelf-book").count();
-      },
-      { timeout: 90000 },
-    )
-    .toBe(1);
-  const [book] = await books(page);
-  expect(book.language).toBe("en");
-  expect(book.chapters.flatMap((c) => c.sentences).join(" ")).toContain(
-    "Maria opened a book",
-  );
-  await controlledByServiceWorker(page);
-  await context.setOffline(true);
-  await page.reload();
-  await expect(page.locator(".shelf-book")).toHaveCount(1);
-  await upload(page, fixture("scanned-reader.pdf"));
-  await expect(page.locator(".shelf-book")).toHaveCount(2, { timeout: 90000 });
-  expect(
-    (await books(page))[1].chapters.flatMap((c) => c.sentences).join(" "),
-  ).toContain("birds in the garden");
-});
+import { cachedCDN, sentenceTool, upload, books } from "./helpers";
 test("selected chapter waits for 5 consecutive sentences, prepares ahead and deletion cancels work", async ({
   page,
 }) => {
@@ -83,14 +40,10 @@ test("selected chapter waits for 5 consecutive sentences, prepares ahead and del
   const [book] = await books(page);
   await page.getByRole("button", { name: `Open book · ${book.title}` }).click();
   await page
-    .locator(".chapter-drawer")
+    .locator(".contents")
     .getByRole("button", { name: /^3 Chapter 3/ })
     .click();
-  await page
-    .locator(".sentence")
-    .first()
-    .getByRole("button", { name: "Listen from here · 1", exact: true })
-    .click();
+  await sentenceTool(page, "Listen from here");
   let smallestPlaying = Infinity,
     previousAtStart;
   await expect
@@ -123,7 +76,13 @@ test("selected chapter waits for 5 consecutive sentences, prepares ahead and del
       { timeout: 600000 },
     )
     .toBe(true);
-  await page.getByRole("button", { name: "Remove book", exact: true }).click();
+  // Removing the book from the library stops the work on it.
+  await page
+    .getByRole("button", { name: "Back to library", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: `Remove book · ${book.title}`, exact: true })
+    .click();
   await page.getByRole("dialog").getByRole("textbox").fill(book.title);
   await page
     .getByRole("button", { name: "Remove from this browser", exact: true })

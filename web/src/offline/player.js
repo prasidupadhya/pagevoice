@@ -85,6 +85,8 @@ export class AudioPlayer {
     const blob = prepared && (await this.store.getAudio(prepared.key));
     if (generation !== this.generation) return;
     if (!blob) {
+      // Resuming must wait for this sentence, not replay the previous one.
+      this.releaseURL();
       this.target = { chapter, sentence };
       this.emit("buffering");
       return;

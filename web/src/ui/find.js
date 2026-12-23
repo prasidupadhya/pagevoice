@@ -1,3 +1,4 @@
+import { foldSearchText } from "../browser/search";
 // Find-in-book matching. Case and accent insensitive, so "cancion" finds
 // "Canción". Highlight ranges are mapped back onto the original text.
 export const fold = (s) =>
@@ -53,3 +54,13 @@ export function highlightParts(text, query) {
     parts.push({ text: text.slice(cursor), match: false });
   return parts;
 }
+
+/** Marks whole words that match search terms, which are already folded. */
+export const highlightWords = (text, terms) =>
+  text
+    .split(/([\p{L}\p{M}\p{N}]+)/u)
+    .filter(Boolean)
+    .map((part) => ({
+      text: part,
+      match: terms.includes(foldSearchText(part)),
+    }));

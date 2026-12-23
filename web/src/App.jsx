@@ -1,12 +1,9 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import {
-  BookOpen,
   Download,
   Upload,
   Trash2,
-  HardDrive,
   WifiOff,
-  ShieldCheck,
   Plus,
   X,
   Check,
@@ -17,17 +14,18 @@ import {
 import en from "./locales/en";
 import es from "./locales/es";
 import { useReader } from "./offline/useReader";
-import { bytes, downloadBlob } from "./offline/format";
+import { bytes, downloadBlob, errorCode } from "./offline/format";
 import Shelf from "./ui/Shelf";
 import ShelfSkeleton from "./ui/ShelfSkeleton";
 import Modal from "./ui/Modal";
 import DisplayMenu from "./ui/DisplayMenu";
-import { TEXT_SIZES, THEMES, WIDTHS } from "./ui/prefs";
+import { FONTS, TEXT_SIZES, THEMES, WIDTHS } from "./ui/prefs";
 const Reader = lazy(() => import("./ui/Reader"));
-const THEME_COLORS = { dark: "#151f25", light: "#faf8f3", sepia: "#eee5d4" };
+const THEME_COLORS = { dark: "#141518", light: "#fdfdfb", sepia: "#f5ecdb" };
 const DEFAULT_PREFS = {
   theme: null,
   locale: "en",
+  font: "serif",
   textSize: 20,
   width: "medium",
   rate: 1,
@@ -35,6 +33,7 @@ const DEFAULT_PREFS = {
 const validPref = {
   theme: (v) => THEMES.includes(v),
   locale: (v) => ["en", "es"].includes(v),
+  font: (v) => FONTS.includes(v),
   textSize: (v) => TEXT_SIZES.includes(v),
   width: (v) => WIDTHS.includes(v),
   rate: (v) => typeof v === "number" && v >= 0.5 && v <= 2,
@@ -99,7 +98,7 @@ export default function App() {
       for (const [k, v] of saved) if (validPref[k](v)) next[k] = v;
       next.theme ||= matchMedia("(prefers-color-scheme: dark)").matches
         ? "dark"
-        : "sepia";
+        : "light";
       if (!validPref.locale(saved.find(([k]) => k === "locale")[1]))
         next.locale = navigator.language.startsWith("es") ? "es" : "en";
       api.refs.current.player.setRate(next.rate);
@@ -150,7 +149,7 @@ export default function App() {
   useEffect(() => {
     if (needsText)
       api.load(selected).catch((e) => {
-        api.setError(e.message);
+        api.setError(errorCode(e));
         setSelected(null);
       });
   }, [needsText, selected]);
@@ -158,19 +157,19 @@ export default function App() {
     try {
       await fn();
     } catch (e) {
-      api.setError(
-        e.name === "QuotaExceededError" ? "quotaExceeded" : e.message,
-      );
+      api.setError(errorCode(e));
     }
   };
   const openBook = (id) => {
     setSelected(id);
+    setToast(null);
     api.setError(null);
     api.update(id, { lastOpened: Date.now() }).catch(() => {});
   };
   const addFiles = async (files) => {
     setUploadOpen(false);
     const added = await api.upload(Array.from(files), keep);
+    setKeep(true);
     if (added.some((b) => b.storageFallback))
       notify(t("savedForSession"), {
         label: t("openNow"),
@@ -203,6 +202,7 @@ export default function App() {
         ? t("readingPage", progress)
         : t(progress.stage);
   const knownError = api.error && en[api.error];
+  const display = <DisplayMenu prefs={prefs} setPref={setPref} t={t} />;
   const opening = (
     <div className="page-loading" aria-busy="true">
       <LoaderCircle className="spin" size={22} aria-hidden="true" />
@@ -211,7 +211,7 @@ export default function App() {
   );
   return (
     <div
-      className={`app-shell ${book ? "has-reader" : ""} ${focus ? "is-focus" : ""}`}
+      className={`app-shell ${book ? "has-reader" : ""}`}
       onDragOver={(e) => {
         if (e.dataTransfer.types.includes("Files")) {
           e.preventDefault();
@@ -231,33 +231,23 @@ export default function App() {
       <a className="skip-link" href="#main-content">
         {t("skipToContent")}
       </a>
-      <header className="masthead">
-        <button
-          className="brand"
-          onClick={() => setSelected(null)}
-          aria-label={`PageVoice · ${t("library")}`}
-        >
-          <img src="/favicon.svg" alt="" width="28" height="28" />
-          <span>PageVoice</span>
-        </button>
-        <nav className="masthead-actions" aria-label={t("appMenu")}>
+      {!book && (
+        <header className="masthead">
+          <a className="brand" href="/">
+            PageVoice
+          </a>
           {!online && (
-            <span className="offline-pill" role="status">
-              <WifiOff size={14} aria-hidden="true" />
+            <span className="offline-note" role="status">
+              <WifiOff size={16} aria-hidden="true" />
               {t("offline")}
             </span>
           )}
-          <DisplayMenu prefs={prefs} setPref={setPref} t={t} />
-          <button
-            className="ghost header-button"
-            onClick={() => setCredits(true)}
-            aria-label={t("privacyCredits")}
-          >
-            <ShieldCheck size={18} aria-hidden="true" />
-            <span className="header-label wide-only">{t("privacyShort")}</span>
+          {display}
+          <button className="ghost" onClick={() => setCredits(true)}>
+            {t("privacyShort")}
           </button>
-        </nav>
-      </header>
+        </header>
+      )}
       <input
         className="sr-only"
         ref={picker}
@@ -372,7 +362,7 @@ export default function App() {
                 focus={focus}
                 setFocus={setFocus}
                 onBack={() => setSelected(null)}
-                onDelete={askDelete}
+                display={display}
                 toast={notify}
               />
             ) : (
@@ -390,59 +380,62 @@ export default function App() {
               onOpen={openBook}
               onDelete={askDelete}
               onAdd={() => setUploadOpen(true)}
+              onChoose={(keep) => {
+                setKeep(keep);
+                picker.current.click();
+              }}
             />
             <footer className="library-footer">
-              <div className="storage-line">
-                <span>
-                  <HardDrive size={16} aria-hidden="true" />
-                  {t("storageUsed", {
-                    used: bytes(storage.usage),
-                    quota: bytes(storage.quota),
-                  })}
-                </span>
-                <div className="storage-track" aria-hidden="true">
-                  <span
-                    style={{
-                      width: `${Math.min(100, ((storage.usage || 0) / Math.max(1, storage.quota)) * 100)}%`,
-                    }}
-                  />
-                </div>
-              </div>
-              <div className="footer-actions">
+              <p>
+                {t("privacy")} {t("storageNote")}{" "}
+                {t("storageUsed", {
+                  used: bytes(storage.usage),
+                  quota: bytes(storage.quota),
+                })}{" "}
                 <button
-                  className="ghost small"
+                  className="text-button"
                   onClick={() =>
-                    perform(async () => {
-                      downloadBlob(
-                        await api.refs.current.store.backup(),
-                        "pagevoice-library.zip",
-                      );
-                      notify(t("backupDone"));
-                    })
+                    perform(async () =>
+                      notify(
+                        t(
+                          (await navigator.storage?.persist?.())
+                            ? "protected"
+                            : "notProtected",
+                        ),
+                      ),
+                    )
                   }
-                  disabled={!api.books.length}
                 >
-                  <Download size={16} aria-hidden="true" />
-                  {t("backup")}
+                  {t("requestPersistent")}
                 </button>
+              </p>
+              <div className="button-row">
+                {api.books.length > 0 && (
+                  <button
+                    className="small"
+                    onClick={() =>
+                      perform(async () => {
+                        const { blob, complete } =
+                          await api.refs.current.store.backup();
+                        downloadBlob(blob, "pagevoice-library.zip");
+                        notify(t(complete ? "backupDone" : "backupPartial"));
+                      })
+                    }
+                  >
+                    <Download size={16} aria-hidden="true" />
+                    {t("backup")}
+                  </button>
+                )}
                 <button
-                  className="ghost small"
+                  className="small"
                   onClick={() => backupPicker.current.click()}
                 >
                   <Upload size={16} aria-hidden="true" />
                   {t("importBackup")}
                 </button>
-                <button
-                  className="ghost small"
-                  onClick={() => setClear(true)}
-                  disabled={!api.books.length}
-                >
-                  <Trash2 size={16} aria-hidden="true" />
-                  {t("clear")}
-                </button>
                 {installPrompt && (
                   <button
-                    className="ghost small"
+                    className="small"
                     onClick={async () => {
                       await installPrompt.prompt();
                       setInstallPrompt(null);
@@ -452,29 +445,15 @@ export default function App() {
                     {t("install")}
                   </button>
                 )}
-              </div>
-              <p className="fine-print">
-                <ShieldCheck size={16} aria-hidden="true" />
-                <span>
-                  {t("privacy")} {t("storageNote")}{" "}
+                {api.books.length > 0 && (
                   <button
-                    className="text-button"
-                    onClick={() =>
-                      perform(async () =>
-                        notify(
-                          t(
-                            (await navigator.storage?.persist?.())
-                              ? "protected"
-                              : "notProtected",
-                          ),
-                        ),
-                      )
-                    }
+                    className="small ghost danger"
+                    onClick={() => setClear(true)}
                   >
-                    {t("requestPersistent")}
+                    {t("clear")}
                   </button>
-                </span>
-              </p>
+                )}
+              </div>
             </footer>
           </main>
         )}
@@ -544,10 +523,7 @@ export default function App() {
           onClose={() => setUploadOpen(false)}
           closeLabel={t("close")}
         >
-          <button
-            className="upload-well"
-            onClick={() => picker.current.click()}
-          >
+          <button className="drop-well" onClick={() => picker.current.click()}>
             <FileUp size={32} aria-hidden="true" />
             <strong>{t("choose")}</strong>
             <span>{t("dropHint")}</span>

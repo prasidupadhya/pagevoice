@@ -112,13 +112,44 @@ it("backup imports with new ownership, restores audio, and deleting a sibling ca
   await a.putAudio(b.id, "0:0", await hashText("sound"), new Blob(["sound"]), {
     duration: 2,
   });
-  const archive = await a.backup();
+  const { blob: archive, complete } = await a.backup();
+  expect(complete).toBe(true);
   const [id] = await a.importBackup(archive);
   expect(id).not.toBe(b.id);
   const key = a.get(id).prepared["0:0"].key;
   expect(key.startsWith(id + "/")).toBe(true);
   await a.purge(b.id);
   expect(await (await a.getAudio(key)).text()).toBe("sound");
+});
+it("leaves out audio that would make a backup too large to import", async () => {
+  const a = await store(),
+    b = await a.add(book());
+  const small = (await a.backup()).blob.size;
+  await a.putAudio(
+    b.id,
+    "0:0",
+    await hashText("sound"),
+    new Blob([new Uint8Array(5000)]),
+  );
+  const limit = small + 1000,
+    { blob, complete } = await a.backup({ limit });
+  expect(complete).toBe(false);
+  expect(blob.size).toBeLessThanOrEqual(limit);
+  const [id] = await a.importBackup(blob);
+  await a.load(id);
+  expect(a.get(id).chapters).toEqual(b.chapters);
+  expect(a.get(id).prepared).toEqual({});
+  await expect(a.backup({ limit: 100 })).rejects.toThrow("backupLimit");
+});
+it("reports files that are not backups", async () => {
+  const a = await store(),
+    z = new JSZip();
+  z.file("library.json", "{ not json");
+  const broken = await z.generateAsync({ type: "uint8array" });
+  for (const data of ["not a zip", broken])
+    await expect(a.importBackup(new Blob([data]))).rejects.toThrow(
+      "invalidBackup",
+    );
 });
 it("rejects malformed and traversal backup IDs before any mutation", async () => {
   const a = await store();
@@ -272,10 +303,10 @@ it("gives new books an on-device voice for their language", async () => {
   const s = await store("voices");
   expect((await s.add(book())).settings).toMatchObject({
     engine: "local",
-    voice: "af_heart",
+    voice: "hadley",
   });
   expect((await s.add({ ...book(), language: "es" })).settings.voice).toBe(
-    "davefx",
+    "ef_dora",
   );
 });
 it("resets books narrated by an earlier service so they use local voices", async () => {
@@ -293,7 +324,7 @@ it("resets books narrated by an earlier service so they use local voices", async
   const b = reopened.get(added.id);
   expect(b.settings).toEqual({
     engine: "local",
-    voice: "af_heart",
+    voice: "hadley",
     cast: {},
     buffer: 5,
   });
@@ -349,7 +380,7 @@ it("moves the text of books saved by the previous version into its own store", a
       created: 1,
       prepared: {},
       position: { chapter: 0, sentence: 0 },
-      settings: { engine: "local", voice: "af_heart", cast: {}, buffer: 5 },
+      settings: { engine: "local", voice: "hadley", cast: {}, buffer: 5 },
     });
     tx.oncomplete = r;
   });

@@ -1,36 +1,21 @@
-@import "@fontsource/newsreader/latin-400.css";
-@import "@fontsource/newsreader/latin-600.css";
-@import "@fontsource/newsreader/latin-400-italic.css";
-@import "@fontsource-variable/fraunces/soft.css";
-@import "@fontsource-variable/geist/wght.css";
+@import "@fontsource-variable/atkinson-hyperlegible-next/wght.css";
+@import "@fontsource-variable/literata/opsz.css";
 
 /*
- * PageVoice design tokens — "fountain pen notebook".
- * Cream paper, charcoal ink borders, night-ink headlines, a pen-blue accent and
- * a highlighter yellow. Sticker colours are decorative only, never UI.
- * Every component uses these values; themes only change colour tokens.
+ * PageVoice: ink on paper, and one colour. Highlighter yellow marks where the
+ * voice is (the sentence being read, the play button, the place in the book)
+ * and nothing else. Literata sets the book's words; Atkinson Hyperlegible, drawn
+ * for readers with low vision, sets the app's. Themes only change these colours.
  */
 :root {
-  --sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
-  --display: "Fraunces Variable", "Recoleta", Georgia, serif;
-  --serif: "Newsreader", Georgia, serif;
+  --sans: "Atkinson Hyperlegible Next Variable", system-ui, sans-serif;
+  --serif: "Literata Variable", Georgia, serif;
 
-  /* Type scale */
-  --text-xs: 0.8125rem; /* 13px: metadata only */
-  --text-sm: 0.875rem; /* 14px: secondary UI */
-  --text-base: 1rem; /* 16px: body UI */
-  --text-lg: 1.125rem; /* 18px */
-  --text-xl: 1.25rem; /* 20px: card titles */
-  --text-2xl: 1.75rem; /* 28px: section headings */
-  --text-3xl: 2.25rem; /* 36px: page headings */
-  --text-4xl: 2.875rem; /* 46px */
-  --text-display: clamp(3rem, 7.5vw, 6.5rem); /* up to 104px */
-  --leading-display: 1.04;
-  --leading-tight: 1.15;
-  --leading: 1.5;
-  --leading-reading: 1.7;
+  --text-sm: 0.9375rem;
+  --text-lg: 1.1875rem;
+  --text-xl: 1.5rem;
+  --text-2xl: 2rem;
 
-  /* Spacing (4px grid) */
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
@@ -38,120 +23,82 @@
   --space-5: 24px;
   --space-6: 32px;
   --space-7: 48px;
-  --space-8: 64px;
-  --space-9: 116px;
+  --space-8: 72px;
 
-  /* Shape */
-  --radius-sm: 8px; /* inputs */
-  --radius: 12px; /* cards */
-  --radius-lg: 20px; /* pills, tags, popovers */
-  --radius-pill: 999px;
-  --radius-band: 56px; /* footer brand band */
-  --border: 1px solid var(--line);
-  --ink-border: 1.5px solid var(--control-line);
-
-  /* Controls */
+  --radius: 8px;
+  --radius-lg: 14px;
   --control: 40px;
-  --control-sm: 32px;
-  --header: 64px;
-  --duration: 160ms;
-  --ease: cubic-bezier(0.2, 0, 0, 1);
-  /* Glide for entrances and progress; spring for press release (per motion guidance). */
-  --ease-glide: cubic-bezier(0.16, 1, 0.3, 1);
-  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
-  --duration-press: 90ms;
-  --duration-panel: 320ms;
+  --bar: 56px;
+  --edge: clamp(16px, 4vw, 48px);
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
 
-  /* Decorative sticker colours (illustrations only) */
-  --sticker-coral: #ff7b5c;
-  --sticker-mint: #58c9a0;
-  --sticker-sun: #ffcf3f;
-  --sticker-lilac: #b79cff;
-
-  /* Paper theme (default) */
-  --paper: #fbf8f2;
-  --surface: #f4eee3;
-  --raised: #fffdf9;
-  --ink: #1a1a19;
-  --headline: #18213d;
-  --muted: #59554d;
-  --accent: #2f4bd0;
-  --accent-ink: #fbf8f2;
-  --accent-soft: #e4e9fb;
-  --highlight: #ffe680;
-  --line: #e3dacb;
-  --control-line: #1a1a19;
-  --focus: #2f4bd0;
-  --band: #2f4bd0;
-  --band-ink: #fbf8f2;
-  --success: #2e6e44;
-  --warning: #8a5300;
+  --paper: #fdfdfb;
+  --surface: #f2f2ee;
+  --raised: #ffffff;
+  --ink: #17181c;
+  --muted: #5a5c64;
+  --line: #dcdcd6;
+  --control-line: #85868d;
+  --voice: #ffd83d;
+  --voice-ink: #17181c;
+  --lit: #ffe67a;
+  --lit-line: #17181c;
+  --warning: #7a4f00;
   --danger: #b3261e;
-  --shadow: rgba(0, 0, 0, 0.06) 0 2px 20px 0;
-  --shadow-button: rgba(0, 0, 0, 0.22) 0 1px 2px 0;
+  --shadow: 0 1px 2px #0000000f, 0 12px 32px #0000001f;
 
   font-family: var(--sans);
-  font-size: 16px;
-  line-height: var(--leading);
+  line-height: 1.5;
   color-scheme: light;
   background: var(--paper);
   color: var(--ink);
   font-synthesis: none;
   -webkit-text-size-adjust: 100%;
 }
-:root[data-theme="light"] {
-  --paper: #ffffff;
-  --surface: #f6f5f1;
-  --raised: #ffffff;
-  --line: #e6e2da;
+:root[data-theme="sepia"] {
+  --paper: #f5ecdb;
+  --surface: #ebdfc9;
+  --raised: #fbf5e9;
+  --ink: #2a2118;
+  --muted: #615441;
+  --line: #d8c9ae;
+  --control-line: #86765c;
+  --lit: #fcd65f;
+  --lit-line: #2a2118;
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --paper: #14161d;
-  --surface: #1c1f28;
-  --raised: #232733;
-  --ink: #f3efe6;
-  --headline: #f7f3ea;
-  --muted: #b9b4a9;
-  --accent: #9db0ff;
-  --accent-ink: #14161d;
-  --accent-soft: #273158;
-  --highlight: #5e5114;
-  --line: #313645;
-  --control-line: #cfcabe;
-  --focus: #b6c4ff;
-  --band: #9db0ff;
-  --band-ink: #14161d;
-  --success: #9fd4ae;
+  --paper: #141518;
+  --surface: #1e2025;
+  --raised: #26282e;
+  --ink: #ecebe6;
+  --muted: #a7a8ae;
+  --line: #33353c;
+  --control-line: #7e8089;
+  --voice: #f5cc3a;
+  --lit: #574812;
+  --lit-line: #f5cc3a;
   --warning: #f0c070;
-  --danger: #ffa59c;
-  --shadow: rgba(0, 0, 0, 0.45) 0 2px 20px 0;
-  --shadow-button: rgba(0, 0, 0, 0.5) 0 1px 2px 0;
+  --danger: #ff9d94;
+  --shadow: 0 1px 2px #0006, 0 12px 32px #0009;
 }
-/* Before the app has loaded a saved theme, follow the system preference. */
+/* Before a saved theme has loaded, follow the system. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
     color-scheme: dark;
-    --paper: #14161d;
-    --surface: #1c1f28;
-    --raised: #232733;
-    --ink: #f3efe6;
-    --headline: #f7f3ea;
-    --muted: #b9b4a9;
-    --accent: #9db0ff;
-    --accent-ink: #14161d;
-    --accent-soft: #273158;
-    --highlight: #5e5114;
-    --line: #313645;
-    --control-line: #cfcabe;
-    --focus: #b6c4ff;
-    --band: #9db0ff;
-    --band-ink: #14161d;
-    --success: #9fd4ae;
+    --paper: #141518;
+    --surface: #1e2025;
+    --raised: #26282e;
+    --ink: #ecebe6;
+    --muted: #a7a8ae;
+    --line: #33353c;
+    --control-line: #7e8089;
+    --voice: #f5cc3a;
+    --lit: #574812;
+    --lit-line: #f5cc3a;
     --warning: #f0c070;
-    --danger: #ffa59c;
-    --shadow: rgba(0, 0, 0, 0.45) 0 2px 20px 0;
-    --shadow-button: rgba(0, 0, 0, 0.5) 0 1px 2px 0;
+    --danger: #ff9d94;
+    --shadow: 0 1px 2px #0006, 0 12px 32px #0009;
   }
 }
 
@@ -170,54 +117,68 @@ h3,
 p,
 ol,
 ul,
-figure {
+dl,
+dd,
+figure,
+blockquote,
+fieldset {
   margin: 0;
+  padding: 0;
 }
-/* Display headings: soft, chunky, lowercase-friendly; never letter-spaced. */
+ol,
+ul {
+  list-style: none;
+}
+fieldset {
+  min-width: 0;
+  border: 0;
+}
 h1,
-h2 {
-  color: var(--headline);
-  font-family: var(--display);
-  font-variation-settings: "SOFT" 100;
-  font-weight: 600;
-  line-height: var(--leading-tight);
-  letter-spacing: 0;
-}
-h1 {
-  font-size: var(--text-3xl);
-}
-h2 {
-  font-size: var(--text-2xl);
-}
+h2,
 h3 {
-  font-size: var(--text-base);
-  font-weight: 600;
-  line-height: var(--leading-tight);
-}
-small {
-  font-size: var(--text-sm);
+  font-size: var(--text-xl);
+  font-weight: 650;
+  line-height: 1.2;
+  text-wrap: balance;
 }
 a {
-  color: var(--accent);
-  text-underline-offset: 3px;
+  color: inherit;
+  text-underline-offset: 0.2em;
 }
 img {
   max-width: 100%;
 }
 :focus-visible {
-  outline: 2px solid var(--focus);
+  outline: 2px solid var(--ink);
   outline-offset: 2px;
 }
 ::selection {
-  background: var(--highlight);
-  color: var(--ink);
+  background: var(--lit);
 }
-/* UI headings read in lowercase; book titles and content keep their case. */
-.lowercase {
-  text-transform: lowercase;
+mark {
+  background: none;
+  color: inherit;
+  box-shadow: inset 0 -0.14em var(--lit-line);
+  font-weight: 650;
 }
 
-/* Buttons: outlined pills on paper. The ink border is the button. */
+/* The sentence being read. The stroke is drawn from its first word to its last,
+   across lines, with a rule below it for readers who do not see the colour. */
+.lit {
+  background:
+    linear-gradient(var(--lit-line) 0 0) 0 100% / 100% 2px no-repeat,
+    linear-gradient(var(--lit) 0 0) 0 100% / 100% var(--lit-height, 92%)
+      no-repeat;
+  animation: stroke 420ms var(--ease);
+}
+@keyframes stroke {
+  from {
+    background-size:
+      0 2px,
+      0 var(--lit-height, 92%);
+  }
+}
+
 button,
 input,
 select,
@@ -227,258 +188,111 @@ textarea {
 }
 button,
 .button {
-  -webkit-tap-highlight-color: transparent;
-  cursor: pointer;
   display: inline-flex;
-  gap: var(--space-2);
   align-items: center;
   justify-content: center;
+  gap: var(--space-2);
   min-height: var(--control);
-  padding: 0 var(--space-5);
-  border: var(--ink-border);
-  border-radius: var(--radius-lg);
-  background: var(--raised);
-  box-shadow: var(--shadow-button);
+  padding: 0 var(--space-4);
+  border: 1px solid var(--control-line);
+  border-radius: var(--radius);
+  background: transparent;
   color: var(--ink);
-  font-size: var(--text-sm);
+  font-size: 1rem;
   font-weight: 550;
   line-height: 1.2;
   text-decoration: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
   transition:
-    background-color var(--duration) var(--ease),
-    box-shadow var(--duration) var(--ease),
-    transform var(--duration-press) var(--ease-spring);
+    background-color 140ms,
+    transform 140ms var(--ease);
 }
-button:hover,
-.button:hover {
-  background: var(--surface);
-  box-shadow: var(--shadow);
+button svg {
+  flex-shrink: 0;
 }
-button:active:not(:disabled) {
-  transform: translateY(1px);
-  box-shadow: none;
+button:active:not(:disabled),
+.button:active {
+  transform: scale(0.98);
 }
 button:disabled {
   cursor: not-allowed;
   opacity: 0.45;
-  box-shadow: none;
 }
-button:disabled:hover {
-  background: var(--raised);
-  box-shadow: none;
-}
-/* Primary: the same pill, drawn with a heavier pen stroke in accent ink. */
 button.primary,
 .button.primary {
-  border: 2px solid var(--accent);
-  color: var(--accent);
-  font-weight: 650;
-}
-button.primary:hover,
-.button.primary:hover {
-  background: var(--accent-soft);
-}
-button.primary:disabled:hover {
-  background: var(--raised);
-}
-button.danger {
-  border-color: var(--danger);
-  color: var(--danger);
-}
-button.danger:hover {
-  background: color-mix(in srgb, var(--danger) 10%, var(--raised));
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--paper);
 }
 button.ghost,
-.button.ghost {
+button.icon-button {
   border-color: transparent;
-  background: transparent;
-  box-shadow: none;
 }
-button.ghost:hover,
-.button.ghost:hover {
-  background: var(--surface);
-  box-shadow: none;
+button.danger {
+  color: var(--danger);
 }
-button.text-button {
-  border: 0;
-  background: none;
-  box-shadow: none;
-  min-height: var(--control-sm);
-  padding: 0 var(--space-1);
-  color: var(--accent);
-  text-decoration: underline;
-  text-decoration-color: transparent;
-  text-underline-offset: 3px;
-}
-button.text-button:hover {
-  background: none;
-  box-shadow: none;
-  text-decoration-color: currentColor;
+button.small {
+  min-height: 34px;
+  padding: 0 var(--space-3);
+  font-size: var(--text-sm);
 }
 button.icon-button {
   width: var(--control);
-  height: var(--control);
   padding: 0;
   flex-shrink: 0;
-  border-color: transparent;
-  border-radius: var(--radius-pill);
-  background: transparent;
-  box-shadow: none;
 }
-button.icon-button:hover {
-  background: var(--surface);
-  box-shadow: none;
+button.icon-button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--ink) 12%, transparent);
 }
-button.small {
-  min-height: var(--control-sm);
-  padding: 0 var(--space-4);
-}
-button.icon-button.small {
-  width: var(--control-sm);
-  height: var(--control-sm);
+button.text-button {
+  display: inline;
+  min-height: 0;
   padding: 0;
+  border: 0;
+  border-radius: 2px;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
 }
-/* Comfortable touch targets on coarse pointers. */
-@media (pointer: coarse) {
-  button,
-  .button {
-    min-height: 44px;
+/* Touch screens would keep a hover style after a tap. */
+@media (hover: hover) {
+  button:hover:not(:disabled),
+  .button:hover {
+    background: color-mix(in srgb, var(--ink) 8%, transparent);
   }
-  button.icon-button {
-    width: 44px;
-    height: 44px;
+  button.primary:hover:not(:disabled),
+  .button.primary:hover {
+    background: color-mix(in srgb, var(--ink) 84%, var(--paper));
   }
-  button.small,
-  button.icon-button.small {
-    min-height: 40px;
-  }
-  button.icon-button.small {
-    width: 40px;
-    height: 40px;
+  button.text-button:hover:not(:disabled) {
+    background: none;
+    text-decoration-thickness: 2px;
   }
 }
 .button-row {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-3);
-  align-items: center;
-}
-
-/* Form controls */
-label {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  font-size: var(--text-sm);
-  font-weight: 600;
-}
-/* :where() keeps base specificity low so components can restyle inputs. */
-input:where(
-  :not([type="checkbox"], [type="radio"], [type="range"], [type="file"])
-),
-select,
-textarea {
-  width: 100%;
-  min-height: var(--control);
-  padding: 0 var(--space-3);
-  border: var(--ink-border);
-  border-radius: var(--radius-sm);
-  background: var(--raised);
-  font-size: var(--text-base);
-  font-weight: 400;
-}
-textarea {
-  padding: var(--space-2) var(--space-3);
-  resize: vertical;
-  line-height: var(--leading);
-}
-input[type="checkbox"],
-input[type="radio"] {
-  accent-color: var(--accent);
-  width: 18px;
-  height: 18px;
-  margin: 0;
-  flex-shrink: 0;
-}
-input[type="range"] {
-  width: 100%;
-  min-height: 24px;
-  margin: 0;
-  accent-color: var(--accent);
-  cursor: pointer;
-}
-progress {
-  appearance: none;
-  display: block;
-  width: 100%;
-  height: 6px;
-  border: 0;
-  border-radius: var(--radius-pill);
-  overflow: hidden;
-  background: var(--line);
-  accent-color: var(--accent);
-}
-progress::-webkit-progress-bar {
-  background: var(--line);
-}
-progress::-webkit-progress-value {
-  background: var(--accent);
-  border-radius: var(--radius-pill);
-}
-progress::-moz-progress-bar {
-  background: var(--accent);
-  border-radius: var(--radius-pill);
-}
-details > summary {
-  cursor: pointer;
-  min-height: var(--control);
-  display: flex;
   align-items: center;
   gap: var(--space-2);
-  font-size: var(--text-sm);
-  font-weight: 600;
 }
-mark {
-  color: var(--ink);
-  background: var(--highlight);
-  border-radius: 3px;
-  box-shadow: 0 0 0 2px var(--highlight);
-}
-
-/* Handwritten-style annotation in pen ink, with optional underline stroke. */
-.annotation {
-  color: var(--accent);
-  font-family: var(--display);
-  font-style: italic;
-  font-variation-settings: "SOFT" 100;
-  font-weight: 450;
-}
-.pen-underline {
-  color: var(--accent);
-  background: no-repeat left bottom / 100% 0.35em
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 10' preserveAspectRatio='none'%3E%3Cpath d='M1 6 C 20 2, 40 9, 60 5 S 90 3, 99 6' fill='none' stroke='%232f4bd0' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E");
-  padding-bottom: 0.12em;
-}
-:root[data-theme="dark"] .pen-underline {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 10' preserveAspectRatio='none'%3E%3Cpath d='M1 6 C 20 2, 40 9, 60 5 S 90 3, 99 6' fill='none' stroke='%239db0ff' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E");
+@media (pointer: coarse) {
+  :root {
+    --control: 44px;
+  }
+  button.small {
+    min-height: 40px;
+  }
 }
 
-/* Text helpers */
-.muted {
+.muted,
+.fine-print,
+small {
   color: var(--muted);
 }
-.fine-print {
-  color: var(--muted);
+.fine-print,
+small {
   font-size: var(--text-sm);
-}
-.eyebrow {
-  color: var(--accent);
-  font-family: var(--display);
-  font-size: var(--text-base);
-  font-style: italic;
-  font-variation-settings: "SOFT" 100;
-  font-weight: 450;
-  letter-spacing: 0;
 }
 .warning {
   color: var(--warning);
@@ -488,10 +302,10 @@ mark {
   width: 1px !important;
   height: 1px !important;
   min-height: 0 !important;
-  padding: 0 !important;
   margin: -1px !important;
+  padding: 0 !important;
   overflow: hidden !important;
-  clip: rect(0, 0, 0, 0) !important;
+  clip-path: inset(50%) !important;
   white-space: nowrap !important;
   border: 0 !important;
 }
@@ -502,8 +316,8 @@ mark {
   z-index: 100;
   padding: var(--space-2) var(--space-4);
   border-radius: var(--radius);
-  background: var(--raised);
-  box-shadow: var(--shadow);
+  background: var(--ink);
+  color: var(--paper);
   transform: translateY(-200%);
 }
 .skip-link:focus {
@@ -514,8 +328,6 @@ mark {
   *,
   *::before,
   *::after {
-    /* Remove motion entirely; entrance animations must never be required
-       for an element to become visible. */
     animation: none !important;
     transition: none !important;
     scroll-behavior: auto !important;

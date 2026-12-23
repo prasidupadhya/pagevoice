@@ -3,46 +3,18 @@ import runtimes from "./runtime-assets.json";
 import { hashText, opfsWritable, removeIfPresent } from "./library";
 
 export const ASSET_CACHE = "pagevoice-models-v1";
-const transformersRuntime = runtimes.transformers.filter((a) =>
-  a.url.includes(".jsep."),
-);
 // Nothing is bundled with the site's pages. A voice is fetched the first time a
 // book in its language is narrated, and OCR the first time a scanned PDF is read.
 export const MODEL_GROUPS = {
+  phonon: { files: [...models.phonon.assets, ...runtimes.phonon] },
+  // The Spanish voices also need eSpeak NG, which Piper's runtime carries.
   kokoro: {
-    voice: true,
-    license: "Apache-2.0",
-    files: [
-      ...models.kokoro.assets,
-      ...runtimes.kokoro,
-      ...transformersRuntime,
-    ],
-  },
-  // Kokoro's Spanish voices also need eSpeak NG's Spanish data.
-  "kokoro-es": {
-    voice: true,
-    license: "Apache-2.0 · GPL-3.0 phonemizer",
-    files: [
-      ...models.kokoro.assets,
-      ...runtimes.kokoro,
-      ...transformersRuntime,
-      ...runtimes.piper,
-    ],
-  },
-  piper: {
-    voice: true,
-    license: "MIT weights · CC0 dataset · GPL-3.0 phonemizer",
-    files: [...models.piper.assets, ...runtimes.piper, ...runtimes.ort],
+    files: [...models.kokoro.assets, ...runtimes.piper, ...runtimes.ort],
   },
   sharvard: {
-    voice: true,
-    license: "MIT weights · CC-BY-3.0 dataset · GPL-3.0 phonemizer",
     files: [...models.sharvard.assets, ...runtimes.piper, ...runtimes.ort],
   },
-  ocr: {
-    license: "Apache-2.0",
-    files: [...models.ocr.assets, ...runtimes.ocr],
-  },
+  ocr: { files: [...models.ocr.assets, ...runtimes.ocr] },
 };
 export const groupBytes = (id) =>
   MODEL_GROUPS[id].files.reduce((n, a) => n + a.size, 0);
@@ -55,16 +27,18 @@ export function canonicalAsset(value) {
   const direct = all.find(
     (a) => absolute(a.url) === url || (a.alias && absolute(a.alias) === url),
   );
-  if (direct) return absolute(direct.url);
-  // Some libraries request a moving "main" revision. Redirect to the pinned snapshot
-  // locally, before fetching. No mutable model revision is used for inference.
-  for (const m of Object.values(models)) {
-    if (!m.id) continue;
-    const prefix = `https://huggingface.co/${m.id}/resolve/main/`;
-    if (url.startsWith(prefix))
-      return `https://huggingface.co/${m.id}/resolve/${m.revision}/${url.slice(prefix.length)}`;
-  }
-  return url;
+  return direct ? absolute(direct.url) : url;
+}
+
+/** Deletes cached files that this version no longer uses, such as the voices of
+ * an earlier release. */
+export async function removeOldAssets(cacheStorage = globalThis.caches) {
+  const cache = await cacheStorage.open(ASSET_CACHE),
+    used = new Set(
+      all.flatMap((a) => [a.url, a.alias].filter(Boolean).map(absolute)),
+    );
+  for (const { url } of await cache.keys())
+    if (!used.has(url)) await cache.delete(url);
 }
 
 export async function cachedResponse(url) {
@@ -280,6 +254,8 @@ export class AssetManager {
         }
         const headers = {
           "X-PageVoice-SHA256": asset.sha256,
+          // Lets a cached runtime start its worker threads.
+          "Cross-Origin-Embedder-Policy": "require-corp",
           "Content-Type": asset.url.endsWith(".wasm")
             ? "application/wasm"
             : /\.(?:js|mjs)$/u.test(asset.url)

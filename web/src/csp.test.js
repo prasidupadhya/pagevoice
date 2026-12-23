@@ -31,3 +31,11 @@ it("ships only static Vercel configuration with string header values", () => {
     }
   }
 });
+
+it("isolates the page, so the voices can use several threads", () => {
+  const headers = Object.fromEntries(
+    vercelConfig.headers[0].headers.map((h) => [h.key, h.value]),
+  );
+  expect(headers["Cross-Origin-Opener-Policy"]).toBe("same-origin");
+  expect(headers["Cross-Origin-Embedder-Policy"]).toBe("require-corp");
+});

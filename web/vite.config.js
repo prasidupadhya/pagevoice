@@ -1,5 +1,5 @@
 import { fileURLToPath } from "node:url";
-import { defineConfig } from "vite";
+import { defaultClientConditions, defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
 export const browserPolicy = () =>
@@ -16,6 +16,12 @@ export const browserPolicy = () =>
     "base-uri 'self'",
     "form-action 'self'",
   ].join("; ");
+// A cross-origin isolated page may use threads, which the Spanish voices need to
+// keep up with playback. vercel.json sends the same headers.
+const isolation = {
+  "Cross-Origin-Opener-Policy": "same-origin",
+  "Cross-Origin-Embedder-Policy": "require-corp",
+};
 export default defineConfig(({ command }) => ({
   plugins: [
     react(),
@@ -40,8 +46,8 @@ export default defineConfig(({ command }) => ({
           "Read, listen to and search PDFs and EPUBs in your browser.",
         lang: "en",
         categories: ["books", "education", "productivity"],
-        theme_color: "#eee5d4",
-        background_color: "#eee5d4",
+        theme_color: "#fdfdfb",
+        background_color: "#fdfdfb",
         display: "standalone",
         start_url: "/app/",
         scope: "/",
@@ -59,7 +65,8 @@ export default defineConfig(({ command }) => ({
         globPatterns: [
           "**/*.{js,mjs,css,html,svg,woff2,json,png,jpg,webmanifest,txt,xml}",
         ],
-        globIgnores: ["runtime/**"],
+        // English and Spanish need the Latin fonts only.
+        globIgnores: ["runtime/**", "**/*-{cyrillic,greek,vietnamese}*"],
         maximumFileSizeToCacheInBytes: 10 * 1024 * 1024,
         // The reader is a single page under /app/; "/" is the static introduction.
         navigateFallback: "/app/index.html",
@@ -95,6 +102,13 @@ export default defineConfig(({ command }) => ({
         ]
       : []),
   ],
+  server: { headers: isolation },
+  preview: { headers: isolation },
+  // ONNX Runtime loads its WebAssembly from /runtime/ort/; without this condition
+  // the build would also bundle a second, unused 15 MB copy.
+  resolve: {
+    conditions: ["onnxruntime-web-use-extern-wasm", ...defaultClientConditions],
+  },
   worker: { format: "es" },
   build: {
     chunkSizeWarningLimit: 1500,

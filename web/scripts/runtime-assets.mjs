@@ -5,27 +5,16 @@ import {
   writeFile,
   readdir,
   cp,
+  rm,
 } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { VOICES } from "../src/offline/engines.js";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-// Kokoro voice styles come from the pinned kokoro-js package (its English
-// voices are byte-identical to the onnx-community files) and are served by
-// this site. kokoro-js asks Hugging Face for them; the alias maps that request
-// to the copy here.
-const kokoroVoices = new Set(
-  VOICES.filter((v) => v.engine === "kokoro").map((v) => `${v.id}.bin`),
-);
 const groups = {
   ort: [
     "node_modules/onnxruntime-web/dist",
     /^ort-wasm-simd-threaded\.(?:wasm|mjs)$/,
-  ],
-  transformers: [
-    "node_modules/@huggingface/transformers/node_modules/onnxruntime-web/dist",
-    /^ort-wasm-simd-threaded(?:\.jsep)?\.(?:wasm|mjs)$/,
   ],
   ocr: [
     "node_modules/tesseract.js-core",
@@ -35,12 +24,14 @@ const groups = {
     "node_modules/@diffusionstudio/piper-wasm/build",
     /^piper_phonemize\.(?:wasm|data|js)$/,
   ],
-  kokoro: [
-    "node_modules/kokoro-js/voices",
-    { test: (f) => kokoroVoices.has(f) },
+  phonon: [
+    "node_modules/phonon-tts/wasm",
+    /^phonon_tts(?:\.js|_simd_bg\.wasm)$/,
   ],
 };
 const manifest = {};
+// The folder is generated; files of an earlier version must not be served.
+await rm(resolve(root, "public/runtime"), { recursive: true, force: true });
 for (const [name, [path, pattern]] of Object.entries(groups)) {
   const destination = resolve(root, "public/runtime", name);
   await mkdir(destination, { recursive: true });
@@ -59,9 +50,6 @@ for (const [name, [path, pattern]] of Object.entries(groups)) {
     await writeFile(resolve(destination, file), buffer);
     manifest[name].push({
       url: `/runtime/${name}/${file}`,
-      ...(name === "kokoro" && {
-        alias: `https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/main/voices/${file}`,
-      }),
       size: buffer.length,
       sha256: createHash("sha256").update(buffer).digest("hex"),
     });
@@ -87,6 +75,10 @@ await writeFile(
 console.log(
   "Prepared self-hosted, version-pinned voice, inference and OCR runtimes.",
 );
-await cp(resolve(root, "LICENSES"), resolve(root, "public/licenses/notices"), {
-  recursive: true,
-});
+const notices = resolve(root, "public/licenses/notices");
+await rm(notices, { recursive: true, force: true });
+await cp(resolve(root, "LICENSES"), notices, { recursive: true });
+await copyFile(
+  resolve(root, "node_modules/phonon-tts/THIRD_PARTY_LICENSES.md"),
+  resolve(notices, "phonon-third-party.txt"),
+);

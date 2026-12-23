@@ -3,6 +3,9 @@ export const bytes = (n) => {
   const unit = Math.min(3, Math.floor(Math.log(n) / Math.log(1024)));
   return `${(n / 1024 ** unit).toFixed(unit ? 1 : 0)} ${["B", "KB", "MB", "GB"][unit]}`;
 };
+/** The message key for an error; a full disk has its own browser error type. */
+export const errorCode = (error) =>
+  error.name === "QuotaExceededError" ? "quotaExceeded" : error.message;
 export const duration = (n) => {
   const v = Math.max(0, Math.round(n || 0)),
     pad = (x) => String(x).padStart(2, "0"),

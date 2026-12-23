@@ -1,63 +1,90 @@
 // Maintenance only. The deployed app only GETs the fixed files in the output.
-import { readFile, writeFile } from "node:fs/promises";
+import { writeFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
-const previous = JSON.parse(
-  await readFile(new URL("../src/offline/model-assets.json", import.meta.url)),
-);
-const metadata = {};
-for (const m of Object.values(previous)) {
-  if (!m.id || metadata[m.id]) continue;
-  const response = await fetch(
-    `https://huggingface.co/api/models/${m.id}/revision/${m.revision}?blobs=true`,
-  );
-  if (!response.ok)
-    throw Error(`Cannot read pinned metadata: ${m.id} (${response.status})`);
-  metadata[m.id] = await response.json();
-}
-const manifest = {};
+// Narration voices: [repository, revision, { local name: path in the repository }].
+const phononVoices = {
+  hadley: "bXwrkHhURL1VFJdG",
+  harper: "4SZHfMpw-p46Ywgs",
+  everly: "vjFyp2BcCyTlUmYb",
+  easton: "LMDIYE0Oa377Qh6Z",
+  trevor: "0zLApsZfVLLNaEGl",
+  bryony: "gfP44RlHwr2kEwk7",
+  imogen: "gDT1nz7Ie36ZhL-C",
+  hugh: "YyKcxPG7iIgS3jsK",
+  edwin: "zUCxzrOrugTSis03",
+};
 const definitions = {
-  // Narration voices. Kokoro reads English, Piper reads Spanish.
-  kokoro: [
-    "onnx-community/Kokoro-82M-v1.0-ONNX",
+  // Phonon reads English.
+  phonon: [
     [
-      "config.json",
-      "tokenizer.json",
-      "tokenizer_config.json",
-      // Voice styles are served by this site (see runtime-assets.mjs).
-      "onnx/model_quantized.onnx",
+      "gradium/phonon-31m-en",
+      "92741c5b07d085ff840e26fea8ce43110b87852f",
+      {
+        "model.q8.gguf": "model.q8.gguf",
+        "tokenizer.json": "tokenizer.json",
+        "config.json": "config.json",
+      },
+    ],
+    [
+      "gradium/phonon-voices",
+      "6eb682034a8b7ddf8b0cc14664975b93f1bcb403",
+      Object.fromEntries(
+        Object.entries(phononVoices).map(([name, id]) => [
+          `${name}.safetensors`,
+          `voices/${id}.safetensors`,
+        ]),
+      ),
     ],
   ],
-  piper: [
-    "rhasspy/piper-voices",
+  // Kokoro and Piper read Spanish.
+  kokoro: [
     [
-      "es/es_ES/davefx/medium/es_ES-davefx-medium.onnx",
-      "es/es_ES/davefx/medium/es_ES-davefx-medium.onnx.json",
+      "onnx-community/Kokoro-82M-v1.0-ONNX",
+      "1939ad2a8e416c0acfeecc08a694d14ef25f2231",
+      {
+        "tokenizer.json": "tokenizer.json",
+        "model_quantized.onnx": "onnx/model_quantized.onnx",
+        "ef_dora.bin": "voices/ef_dora.bin",
+        "em_alex.bin": "voices/em_alex.bin",
+      },
     ],
   ],
   sharvard: [
-    "rhasspy/piper-voices",
     [
-      "es/es_ES/sharvard/medium/es_ES-sharvard-medium.onnx",
-      "es/es_ES/sharvard/medium/es_ES-sharvard-medium.onnx.json",
+      "rhasspy/piper-voices",
+      "c10ece1aade47bb51c153c893d14e5bf8e5b7117",
+      {
+        "sharvard.onnx": "es/es_ES/sharvard/medium/es_ES-sharvard-medium.onnx",
+        "sharvard.onnx.json":
+          "es/es_ES/sharvard/medium/es_ES-sharvard-medium.onnx.json",
+      },
     ],
   ],
 };
-for (const [name, [id, paths]] of Object.entries(definitions)) {
-  const info = metadata[id];
-  manifest[name] = { id, revision: info.sha, assets: [] };
-  for (const path of paths) {
-    const f = info.siblings.find((x) => x.rfilename === path);
-    if (!f) throw Error(path);
-    const url = `https://huggingface.co/${id}/resolve/${info.sha}/${path}`;
-    let sha256 = f.lfs?.sha256;
-    if (!sha256) {
-      const r = await fetch(url);
-      if (!r.ok) throw Error(`${r.status} ${url}`);
-      sha256 = createHash("sha256")
-        .update(Buffer.from(await r.arrayBuffer()))
-        .digest("hex");
+const manifest = {};
+for (const [name, sources] of Object.entries(definitions)) {
+  manifest[name] = { assets: [] };
+  for (const [id, revision, files] of sources) {
+    const response = await fetch(
+      `https://huggingface.co/api/models/${id}/revision/${revision}?blobs=true`,
+    );
+    if (!response.ok)
+      throw Error(`Cannot read pinned metadata: ${id} (${response.status})`);
+    const { siblings } = await response.json();
+    for (const [path, source] of Object.entries(files)) {
+      const f = siblings.find((x) => x.rfilename === source);
+      if (!f) throw Error(source);
+      const url = `https://huggingface.co/${id}/resolve/${revision}/${source}`;
+      let sha256 = f.lfs?.sha256;
+      if (!sha256) {
+        const r = await fetch(url);
+        if (!r.ok) throw Error(`${r.status} ${url}`);
+        sha256 = createHash("sha256")
+          .update(Buffer.from(await r.arrayBuffer()))
+          .digest("hex");
+      }
+      manifest[name].assets.push({ url, path, size: f.size, sha256 });
     }
-    manifest[name].assets.push({ url, path, size: f.size, sha256 });
   }
 }
 // Pinned language data packages, Apache-2.0, tessdata_fast (integer LSTM).

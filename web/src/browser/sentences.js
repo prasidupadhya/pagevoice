@@ -90,7 +90,13 @@ export function splitSentences(input, language = "en") {
         /^(?:\d+|[IVXLCDM]+)\.$/iu.test(text.slice(start, end).trim())
       )
         continue;
-      if (following && HONORIFICS[lang].has(word.toLocaleLowerCase())) continue;
+      if (
+        following &&
+        HONORIFICS[lang].has(word.toLocaleLowerCase()) &&
+        // "No. 5" is an abbreviation; "He said no. She left." is not.
+        (word.toLocaleLowerCase() !== "no" || /^\d/u.test(following))
+      )
+        continue;
       if (following && /(?:\b[A-Z]\.)+[A-Z]$/u.test(text.slice(0, position)))
         continue;
       if (
@@ -129,6 +135,9 @@ export function splitSentences(input, language = "en") {
       if (punctuation.startsWith("...") && /^\p{Ll}/u.test(following)) continue;
     }
     if (/^[,;:]/u.test(text.slice(end).trimStart())) continue;
+    // “Why?” asked the boy. The sentence goes on after the quotation.
+    if (/[”»"'’]$/u.test(punctuation) && /^\s\p{Ll}/u.test(text.slice(end)))
+      continue;
     const value = text.slice(start, end).trim();
     if (value) result.push(value);
     start = end;

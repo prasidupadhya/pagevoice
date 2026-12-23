@@ -1,9 +1,9 @@
-// Narration runs on this device in a Web Worker: Kokoro reads English and
-// Spanish, and Piper reads Spanish. No text leaves the browser; the only network requests
+// Narration runs on this device in a Web Worker: Phonon reads English, Kokoro
+// and Piper read Spanish. No text leaves the browser; the only network requests
 // are the fixed voice files, fetched once and checked against pinned hashes.
 export const NARRATION = "local";
 
-const voice = (id, name, locale, gender, engine, model) => ({
+const voice = (id, name, locale, gender, engine, model = engine) => ({
   id,
   name,
   locale,
@@ -11,23 +11,39 @@ const voice = (id, name, locale, gender, engine, model) => ({
   engine,
   model,
 });
+// The first voice of a language is its default. docs/voices.md has the
+// listening tests behind the choice.
 export const VOICES = [
-  voice("af_heart", "Heart", "en-US", "female", "kokoro", "kokoro"),
-  voice("af_bella", "Bella", "en-US", "female", "kokoro", "kokoro"),
-  voice("am_michael", "Michael", "en-US", "male", "kokoro", "kokoro"),
-  voice("am_adam", "Adam", "en-US", "male", "kokoro", "kokoro"),
-  voice("bf_emma", "Emma", "en-GB", "female", "kokoro", "kokoro"),
-  voice("bf_isabella", "Isabella", "en-GB", "female", "kokoro", "kokoro"),
-  voice("bm_george", "George", "en-GB", "male", "kokoro", "kokoro"),
-  voice("bm_daniel", "Daniel", "en-GB", "male", "kokoro", "kokoro"),
-  voice("davefx", "Dave", "es-ES", "male", "piper", "piper"),
-  voice("ef_dora", "Dora", "es-ES", "female", "kokoro", "kokoro-es"),
-  voice("em_alex", "Alex", "es-ES", "male", "kokoro", "kokoro-es"),
+  voice("hadley", "Hadley", "en-US", "female", "phonon"),
+  voice("harper", "Harper", "en-US", "female", "phonon"),
+  voice("everly", "Everly", "en-US", "female", "phonon"),
+  voice("easton", "Easton", "en-US", "male", "phonon"),
+  voice("trevor", "Trevor", "en-US", "male", "phonon"),
+  voice("bryony", "Bryony", "en-GB", "female", "phonon"),
+  voice("imogen", "Imogen", "en-GB", "female", "phonon"),
+  voice("hugh", "Hugh", "en-GB", "male", "phonon"),
+  voice("edwin", "Edwin", "en-GB", "male", "phonon"),
+  voice("ef_dora", "Dora", "es-ES", "female", "kokoro"),
+  voice("em_alex", "Alex", "es-ES", "male", "kokoro"),
   // Piper's voice catalogue lists the Sharvard speakers as { M: 0, F: 1 }.
   voice("sharvard:1", "Sharvard", "es-ES", "female", "piper", "sharvard"),
-  voice("sharvard:0", "Sharvard", "es-ES", "male", "piper", "sharvard"),
 ];
-export const voiceById = (id) => VOICES.find((v) => v.id === id);
+// Voices that were replaced, and the closest one that reads now. Saved books
+// and [voice:…] marks may still name them.
+const REPLACED = {
+  af_heart: "hadley",
+  af_bella: "harper",
+  am_michael: "trevor",
+  am_adam: "easton",
+  bf_emma: "bryony",
+  bf_isabella: "imogen",
+  bm_george: "hugh",
+  bm_daniel: "edwin",
+  davefx: "em_alex",
+  "sharvard:0": "em_alex",
+};
+export const currentVoice = (id) => REPLACED[id] || id;
+export const voiceById = (id) => VOICES.find((v) => v.id === currentVoice(id));
 /** The voice file group (see MODEL_GROUPS) a voice needs. */
 export const modelFor = (id) => voiceById(id)?.model;
 export const defaultVoice = (language) =>

@@ -4,7 +4,7 @@ import { webcrypto } from "node:crypto";
 import {
   AssetManager,
   MODEL_GROUPS,
-  canonicalAsset,
+  removeOldAssets,
   guardInferenceFetch,
   ASSET_CACHE,
 } from "./assets";
@@ -20,11 +20,18 @@ function memoryCache() {
   };
   return { entries, cache, open: async () => cache };
 }
-it("maps mutable library requests to pinned static artifacts", () => {
-  const p = models.kokoro;
-  expect(
-    canonicalAsset(`https://huggingface.co/${p.id}/resolve/main/config.json`),
-  ).toBe(`https://huggingface.co/${p.id}/resolve/${p.revision}/config.json`);
+it("deletes cached files of voices that are no longer used", async () => {
+  const kept = models.phonon.assets[0].url,
+    keys = [kept, "https://huggingface.co/old/model.onnx"].map((url) => ({
+      url,
+    })),
+    remove = vi.fn();
+  await removeOldAssets({
+    open: async () => ({ keys: async () => keys, delete: remove }),
+  });
+  expect(remove.mock.calls).toEqual([
+    ["https://huggingface.co/old/model.onnx"],
+  ]);
 });
 it("downloads only fixed GET files, validates size/hash, then uses cache without another download", async () => {
   vi.stubGlobal("crypto", webcrypto);
@@ -84,7 +91,7 @@ it("inference never fetches uncached remote data or POSTs book text", async () =
     await expect(
       fetch("https://somewhere.example", { method: "POST", body: "book text" }),
     ).rejects.toThrow("blockedRequest");
-    const r = await fetch(models.kokoro.assets[0].url);
+    const r = await fetch(models.phonon.assets[0].url);
     expect(r.status).toBe(404);
     expect(fetcher).not.toHaveBeenCalled();
     expect(await cache.open(ASSET_CACHE)).toBeTruthy();
