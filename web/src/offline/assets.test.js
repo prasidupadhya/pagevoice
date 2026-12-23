@@ -55,6 +55,7 @@ it("downloads only fixed GET files, validates size/hash, then uses cache without
     await manager.install("test");
     expect(fetcher).toHaveBeenCalledTimes(1);
     expect(fetcher.mock.calls[0][1].method).toBe("GET");
+    expect(fetcher.mock.calls[0][1].credentials).toBe("same-origin");
   } finally {
     delete MODEL_GROUPS.test;
     vi.unstubAllGlobals();

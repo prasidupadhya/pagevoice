@@ -192,7 +192,9 @@ export class AssetManager {
         else {
           response = await this.fetcher(url, {
             method: "GET",
-            credentials: "omit",
+            // Cookies go to this site only: a deployment behind a login
+            // refuses its own files without them.
+            credentials: "same-origin",
             referrerPolicy: "no-referrer",
             signal: controller.signal,
             headers: offset ? { Range: `bytes=${offset}-` } : undefined,
