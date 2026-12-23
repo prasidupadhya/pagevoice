@@ -96,8 +96,11 @@ export default defineConfig(({ command }) => ({
               url.origin === self.location.origin &&
               (/^\/runtime\//u.test(url.pathname) ||
                 /^\/language-data\//u.test(url.pathname)),
-            handler: "CacheFirst",
-            options: { cacheName: "pagevoice-models-v1" },
+            // The app stores these files itself, once their hash is checked.
+            handler: async ({ request }) =>
+              (await (
+                await caches.open("pagevoice-models-v1")
+              ).match(request.url)) || fetch(request),
           },
         ],
       },

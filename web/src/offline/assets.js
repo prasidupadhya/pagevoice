@@ -1,6 +1,6 @@
 import models from "./model-assets.json";
 import runtimes from "./runtime-assets.json";
-import { hashText, opfsWritable, removeIfPresent } from "./library";
+import { opfsWritable, removeIfPresent } from "./library";
 
 export const ASSET_CACHE = "pagevoice-models-v1";
 // Nothing is bundled with the site's pages. A voice is fetched the first time a
@@ -20,6 +20,16 @@ export const groupBytes = (id) =>
   MODEL_GROUPS[id].files.reduce((n, a) => n + a.size, 0);
 const absolute = (value) =>
   new URL(value, globalThis.location?.origin || "http://localhost").href;
+// Named by content, so a new version never continues an old version's download.
+const partName = (asset) => `${asset.sha256}.part`;
+const sha256 = async (blob) =>
+  [
+    ...new Uint8Array(
+      await crypto.subtle.digest("SHA-256", await blob.arrayBuffer()),
+    ),
+  ]
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
 const all = Object.values(MODEL_GROUPS).flatMap((g) => g.files);
 
 export function canonicalAsset(value) {
@@ -30,15 +40,25 @@ export function canonicalAsset(value) {
   return direct ? absolute(direct.url) : url;
 }
 
-/** Deletes cached files that this version no longer uses, such as the voices of
- * an earlier release. */
-export async function removeOldAssets(cacheStorage = globalThis.caches) {
+/** Deletes cached files and unfinished downloads that this version no longer
+ * uses, such as the voices of an earlier release. */
+export async function removeOldAssets(
+  cacheStorage = globalThis.caches,
+  storage = globalThis.navigator?.storage,
+) {
   const cache = await cacheStorage.open(ASSET_CACHE),
     used = new Set(
       all.flatMap((a) => [a.url, a.alias].filter(Boolean).map(absolute)),
     );
   for (const { url } of await cache.keys())
     if (!used.has(url)) await cache.delete(url);
+  const dir = await (
+      await storage?.getDirectory?.()
+    )?.getDirectoryHandle("pagevoice-downloads", { create: true }),
+    parts = new Set(all.map(partName));
+  if (dir)
+    for await (const name of dir.keys())
+      if (!parts.has(name)) await removeIfPresent(dir, name);
 }
 
 export async function cachedResponse(url) {
@@ -133,6 +153,73 @@ export class AssetManager {
     );
     return this.ensuring.get(id).finally(unsubscribe);
   }
+  /** Fetches one file, continuing an interrupted download, and returns it only
+   * if its size and SHA-256 are the recorded ones. */
+  async download(asset, dir, signal, onProgress) {
+    let handle,
+      offset = 0,
+      response,
+      writer;
+    const chunks = [];
+    if (dir) {
+      handle = await dir.getFileHandle(partName(asset), { create: true });
+      offset = (await handle.getFile()).size;
+      if (offset > asset.size) offset = 0;
+    }
+    if (offset !== asset.size) {
+      response = await this.fetcher(absolute(asset.url), {
+        method: "GET",
+        cache: "no-store",
+        // Cookies go to this site only: a deployment behind a login
+        // refuses its own files without them.
+        credentials: "same-origin",
+        referrerPolicy: "no-referrer",
+        signal,
+        headers: offset ? { Range: `bytes=${offset}-` } : undefined,
+      });
+      if (!response.ok || response.type === "opaque")
+        throw Error("downloadFailed");
+      if (offset && response.status !== 206) offset = 0; // This CDN cannot resume this file; restart it safely.
+    }
+    if (handle) {
+      writer = await handle.createWritable({ keepExistingData: offset > 0 });
+      await writer.seek(offset);
+    }
+    let loaded = offset;
+    try {
+      if (response?.body) {
+        const reader = response.body.getReader();
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          if (signal.aborted) {
+            await reader.cancel();
+            throw new DOMException("Paused", "AbortError");
+          }
+          loaded += value.byteLength;
+          if (loaded > asset.size) {
+            await reader.cancel();
+            break;
+          }
+          if (writer) await writer.write(value);
+          else chunks.push(value);
+          onProgress(loaded);
+        }
+      } else if (response) {
+        const buffer = await response.arrayBuffer();
+        loaded += buffer.byteLength;
+        if (writer) await writer.write(buffer);
+        else chunks.push(buffer);
+      }
+    } finally {
+      await writer?.close();
+    }
+    const blob = handle ? await handle.getFile() : new Blob(chunks);
+    if (loaded === asset.size && (await sha256(blob)) === asset.sha256)
+      return blob;
+    await removeIfPresent(dir, partName(asset));
+    throw Error("assetIntegrity");
+  }
   async install(id, onProgress = () => {}) {
     if (this.running.has(id)) throw Error("downloadBusy");
     const group = MODEL_GROUPS[id];
@@ -176,84 +263,22 @@ export class AssetManager {
           });
           continue;
         }
-        let handle,
-          offset = 0,
-          writer;
-        const chunks = [];
-        if (dir) {
-          handle = await dir.getFileHandle((await hashText(url)) + ".part", {
-            create: true,
-          });
-          offset = (await handle.getFile()).size;
-          if (offset > asset.size) offset = 0;
-        }
-        let response;
-        if (offset === asset.size) response = null;
-        else {
-          response = await this.fetcher(url, {
-            method: "GET",
-            // Cookies go to this site only: a deployment behind a login
-            // refuses its own files without them.
-            credentials: "same-origin",
-            referrerPolicy: "no-referrer",
-            signal: controller.signal,
-            headers: offset ? { Range: `bytes=${offset}-` } : undefined,
-          });
-          if (!response.ok || response.type === "opaque")
-            throw Error("downloadFailed");
-          if (offset && response.status !== 206) offset = 0; // This CDN cannot resume this file; restart it safely.
-        }
-        if (handle) {
-          writer = await handle.createWritable({
-            keepExistingData: offset > 0,
-          });
-          await writer.seek(offset);
-        }
-        let loaded = offset;
-        try {
-          if (response?.body) {
-            const reader = response.body.getReader();
-            for (;;) {
-              const { done, value } = await reader.read();
-              if (done) break;
-              if (controller.signal.aborted) {
-                await reader.cancel();
-                throw new DOMException("Paused", "AbortError");
-              }
-              loaded += value.byteLength;
-              if (loaded > asset.size) {
-                await reader.cancel();
-                throw Error("assetIntegrity");
-              }
-              if (writer) await writer.write(value);
-              else chunks.push(value);
-              report({
-                loaded: completed + loaded,
-                total,
-                file: asset.path || asset.url,
-              });
-            }
-          } else if (response) {
-            const buffer = await response.arrayBuffer();
-            loaded += buffer.byteLength;
-            if (writer) await writer.write(buffer);
-            else chunks.push(buffer);
-          }
-        } finally {
-          await writer?.close();
-        }
-        const blob = handle ? await handle.getFile() : new Blob(chunks);
-        const digest = await crypto.subtle.digest(
-          "SHA-256",
-          await blob.arrayBuffer(),
-        );
-        const hash = [...new Uint8Array(digest)]
-          .map((b) => b.toString(16).padStart(2, "0"))
-          .join("");
-        if (blob.size !== asset.size || hash !== asset.sha256) {
-          await removeIfPresent(dir, handle?.name);
-          throw Error("assetIntegrity");
-        }
+        // An earlier version's copy at this address would be served again
+        // instead of the new file, by the service worker.
+        await cache.delete(url);
+        const download = () =>
+          this.download(asset, dir, controller.signal, (loaded) =>
+            report({
+              loaded: completed + loaded,
+              total,
+              file: asset.path || asset.url,
+            }),
+          );
+        // A damaged download is thrown away and fetched once more from the start.
+        const blob = await download().catch((error) => {
+          if (error.message !== "assetIntegrity") throw error;
+          return download();
+        });
         const headers = {
           "X-PageVoice-SHA256": asset.sha256,
           // Lets a cached runtime start its worker threads.
@@ -272,7 +297,7 @@ export class AssetManager {
             absolute(asset.alias),
             new Response(blob, { headers }),
           );
-        await removeIfPresent(dir, handle?.name);
+        await removeIfPresent(dir, partName(asset));
         completed += asset.size;
         report({ loaded: completed, total, file: asset.path || asset.url });
       }

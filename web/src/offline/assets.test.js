@@ -1,6 +1,6 @@
 import { it, expect, vi, beforeEach, afterEach } from "vitest";
 import { Blob } from "node:buffer";
-import { webcrypto } from "node:crypto";
+import { createHash, webcrypto } from "node:crypto";
 import {
   AssetManager,
   MODEL_GROUPS,
@@ -26,9 +26,10 @@ it("deletes cached files of voices that are no longer used", async () => {
       url,
     })),
     remove = vi.fn();
-  await removeOldAssets({
-    open: async () => ({ keys: async () => keys, delete: remove }),
-  });
+  await removeOldAssets(
+    { open: async () => ({ keys: async () => keys, delete: remove }) },
+    {},
+  );
   expect(remove.mock.calls).toEqual([
     ["https://huggingface.co/old/model.onnx"],
   ]);
@@ -59,6 +60,56 @@ it("downloads only fixed GET files, validates size/hash, then uses cache without
   } finally {
     delete MODEL_GROUPS.test;
     vi.unstubAllGlobals();
+  }
+});
+it("replaces an earlier version's file at the same address", async () => {
+  vi.stubGlobal("crypto", webcrypto);
+  const url = "https://static.example/runtime.wasm",
+    cache = memoryCache(),
+    sha256 = createHash("sha256").update("new version").digest("hex");
+  cache.entries.set(
+    url,
+    new Response("old version", {
+      headers: { "X-PageVoice-SHA256": "0".repeat(64) },
+    }),
+  );
+  MODEL_GROUPS.test = { files: [{ url, size: 11, sha256 }] };
+  try {
+    // The service worker answers from the same cache first.
+    const fetcher = async () =>
+      (await cache.cache.match(url)) || new Response("new version");
+    const manager = new AssetManager({
+      fetcher,
+      cacheStorage: cache,
+      storage: {},
+    });
+    await manager.install("test");
+    expect((await manager.status("test")).ready).toBe(true);
+    expect(await (await cache.cache.match(url)).text()).toBe("new version");
+  } finally {
+    delete MODEL_GROUPS.test;
+  }
+});
+it("fetches a damaged download once more before giving up", async () => {
+  vi.stubGlobal("crypto", webcrypto);
+  const sha256 = createHash("sha256").update("model").digest("hex");
+  MODEL_GROUPS.test = {
+    files: [{ url: "https://static.example/model", size: 5, sha256 }],
+  };
+  try {
+    const fetcher = vi
+      .fn()
+      .mockResolvedValueOnce(new Response("m0del"))
+      .mockResolvedValueOnce(new Response("model"));
+    const manager = new AssetManager({
+      fetcher,
+      cacheStorage: memoryCache(),
+      storage: {},
+    });
+    await manager.install("test");
+    expect((await manager.status("test")).ready).toBe(true);
+  } finally {
+    delete MODEL_GROUPS.test;
   }
 });
 it("rejects corrupt assets and never marks them cached", async () => {
