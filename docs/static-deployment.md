@@ -24,6 +24,9 @@ require-corp` make the page cross-origin isolated, which lets the Spanish voices
 several threads (about three times faster). Without them narration still works, on one
 thread. Anything embedded from another site must send CORS or CORP headers.
 
+A new version waits until a reader with a book open accepts it. Otherwise it starts at
+once, and the introduction page always comes from the network first.
+
 The first visit caches the app for offline use. A voice is fetched the first time
 someone listens, and text recognition the first time a scanned PDF is added. Each file is
 checked against its SHA-256 before it is kept.

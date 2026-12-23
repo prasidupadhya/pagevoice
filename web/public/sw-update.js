@@ -1,0 +1,27 @@
+// Runs inside the service worker. A new version normally waits until the reader
+// accepts it, so that a book in use is not interrupted. The introduction page has
+// nothing to interrupt and no update button, so without an open reader the new
+// version starts at once and refreshes that page.
+const openPages = () =>
+  self.clients.matchAll({ type: "window", includeUncontrolled: true });
+const inReader = (page) => new URL(page.url).pathname.startsWith("/app");
+
+self.addEventListener("install", (event) =>
+  event.waitUntil(
+    openPages().then((pages) => {
+      if (self.registration.active && !pages.some(inReader))
+        return self.skipWaiting();
+    }),
+  ),
+);
+self.addEventListener("activate", (event) =>
+  event.waitUntil(
+    (async () => {
+      const pages = (await openPages()).filter((page) => !inReader(page));
+      if (!pages.length) return;
+      await self.clients.claim();
+      // Not awaited: a page cannot load until this version is active.
+      for (const page of pages) page.navigate(page.url).catch(() => {});
+    })(),
+  ),
+);
