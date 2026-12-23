@@ -164,8 +164,23 @@ test("the public pages are accessible, and the voice sample plays", async ({
       timeout: 20000,
     },
   );
+  const places = () =>
+      page
+        .locator(".sample blockquote, .sample-bar")
+        .evaluateAll((all) =>
+          all.map((e) => JSON.stringify(e.getBoundingClientRect())),
+        ),
+    before = await places();
+  expect(before[1]).toBe(before[0]);
   await page.getByRole("button", { name: "Español", exact: true }).click();
+  // The passage is typed out and its first sentence marked; nothing moves.
   await expect(page.locator(".sample blockquote[lang=es]")).toBeVisible();
+  await expect(page.locator(".sample blockquote[lang=en]")).toBeHidden();
+  await expect(page.locator("blockquote[lang=es] .lit")).toContainText(
+    "En un lugar de la Mancha",
+  );
+  await expect(page.locator(".caret")).toBeHidden();
+  expect(await places()).toEqual(before);
   await expect(
     page.getByRole("button", { name: "Pause the sample" }),
   ).toBeVisible();

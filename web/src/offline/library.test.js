@@ -3,6 +3,7 @@ import { IDBFactory } from "fake-indexeddb";
 import { webcrypto } from "node:crypto";
 import { Blob } from "node:buffer";
 import JSZip from "jszip";
+import { readBackup } from "./backup";
 import { LibraryStore, hashText, opfsWritable } from "./library";
 const book = () => ({
   title: "A book",
@@ -18,6 +19,18 @@ const book = () => ({
   ],
   sourceSize: 120,
 });
+// Files start with the bytes that show their kind, as real ones do.
+const wav = (sound) => new Blob([`RIFF1234WAVE${sound}`]);
+const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 13, 10, 26, 10, 1, 2]);
+const zipOf = async (books, files = {}, options = {}) => {
+  const z = new JSZip();
+  z.file(
+    "library.json",
+    JSON.stringify({ version: 1, books: [{ id: "a", ...book(), ...books }] }),
+  );
+  for (const [name, data] of Object.entries(files)) z.file(name, data);
+  return new Blob([await z.generateAsync({ type: "uint8array", ...options })]);
+};
 let stores = [];
 beforeEach(() => {
   vi.stubGlobal("indexedDB", new IDBFactory());
@@ -109,7 +122,7 @@ it("serializes independent concurrent position and audio writes", async () => {
 it("backup imports with new ownership, restores audio, and deleting a sibling cannot remove it", async () => {
   const a = await store(),
     b = await a.add(book());
-  await a.putAudio(b.id, "0:0", await hashText("sound"), new Blob(["sound"]), {
+  await a.putAudio(b.id, "0:0", await hashText("sound"), wav("sound"), {
     duration: 2,
   });
   const { blob: archive, complete } = await a.backup();
@@ -119,7 +132,7 @@ it("backup imports with new ownership, restores audio, and deleting a sibling ca
   const key = a.get(id).prepared["0:0"].key;
   expect(key.startsWith(id + "/")).toBe(true);
   await a.purge(b.id);
-  expect(await (await a.getAudio(key)).text()).toBe("sound");
+  expect(await (await a.getAudio(key)).text()).toBe("RIFF1234WAVEsound");
 });
 it("leaves out audio that would make a backup too large to import", async () => {
   const a = await store(),
@@ -140,6 +153,116 @@ it("leaves out audio that would make a backup too large to import", async () => 
   expect(a.get(id).chapters).toEqual(b.chapters);
   expect(a.get(id).prepared).toEqual({});
   await expect(a.backup({ limit: 100 })).rejects.toThrow("backupLimit");
+});
+it("brings back everything a reader saved, from an exported backup", async () => {
+  const a = await store("from"),
+    b = await a.add({
+      ...book(),
+      coverBlob: new Blob([PNG], { type: "image/png" }),
+      sourceFile: new Blob(["PK\x03\x04 a book"]),
+    });
+  const saved = {
+    position: { chapter: 0, sentence: 1 },
+    bookmarks: ["0:1"],
+    settings: { ...b.settings, buffer: 10, cast: { Hans: "hugh" } },
+    characters: {
+      characters: [{ name: "Hans", count: 1, source: "manual review" }],
+      speakers: { "0:1": "Hans" },
+    },
+    manualSpeakers: { "0:1": "Hans" },
+    lastOpened: 5,
+  };
+  await a.update(b.id, saved);
+  const c = await store("to"),
+    [id] = await c.importBackup((await a.backup()).blob),
+    restored = await c.load(id);
+  expect(restored).toMatchObject({ ...book(), ...saved });
+  expect(restored.coverBlob.type).toBe("image/png");
+  expect(new Uint8Array(await restored.coverBlob.arrayBuffer())).toEqual(PNG);
+  expect(await restored.sourceFile.text()).toBe("PK\x03\x04 a book");
+});
+it("keeps only known fields and real covers, books and audio", async () => {
+  const a = await store(),
+    signature = "0".repeat(64);
+  const [id] = await a.importBackup(
+    await zipOf(
+      {
+        author: { $$typeof: "react.element" },
+        bookmarks: ["0:1", "9:9", "0:x"],
+        position: { chapter: 99, sentence: 0 },
+        onload: "alert(1)",
+        analysis: { sections: "<script>" },
+        prepared: { "0:0": { key: `a/0:0/${signature}`, signature } },
+      },
+      {
+        "covers/a": "<svg onload=alert(1)>",
+        "sources/a": "MZ a program",
+        [`audio/a/0:0/${signature}.wav`]: "#!/bin/sh",
+        "../../evil.sh": "#!/bin/sh",
+      },
+    ),
+  );
+  const added = await a.load(id);
+  expect(added.author).toBeUndefined();
+  expect(added.onload).toBeUndefined();
+  expect(added.position).toEqual({ chapter: 0, sentence: 0 });
+  expect(added.bookmarks).toBeUndefined();
+  expect(Array.isArray(added.analysis.sections)).toBe(true);
+  expect(added.coverBlob).toBeUndefined();
+  expect(added.sourceFile).toBeUndefined();
+  expect(added.prepared).toEqual({});
+});
+it("rejects a backup whose needed fields are of the wrong kind", async () => {
+  const a = await store();
+  for (const wrong of [
+    { title: { evil: true } },
+    { language: "xx" },
+    { chapters: [] },
+    { chapters: [{ title: "x", sentences: [{}] }] },
+    { prepared: { "0:0": { key: "b/0:0/x", signature: "x" } } },
+  ])
+    await expect(a.importBackup(await zipOf(wrong))).rejects.toThrow(
+      "invalidBackup",
+    );
+  expect(a.list()).toEqual([]);
+});
+it("imports nothing from a damaged backup", async () => {
+  const a = await store(),
+    bytes = new Uint8Array(
+      await (await zipOf({}, { "covers/a": PNG })).arrayBuffer(),
+    ),
+    at = Buffer.from(bytes).indexOf(Buffer.from(PNG));
+  bytes[at + 9] ^= 1;
+  await expect(a.importBackup(new Blob([bytes]))).rejects.toThrow(
+    "damagedBackup",
+  );
+  expect(a.list()).toEqual([]);
+});
+it("stops unpacking at the size limit, whatever sizes the file declares", async () => {
+  const bomb = await zipOf(
+    {},
+    { "covers/a": new Uint8Array(3_000_000) },
+    { compression: "DEFLATE" },
+  );
+  expect(bomb.size).toBeLessThan(10_000);
+  const { read } = await readBackup(bomb, 100_000);
+  await expect(read("cover", "covers/a")).rejects.toThrow("backupLimit");
+});
+it("accepts a backup that was unpacked and packed again", async () => {
+  const a = await store(),
+    z = new JSZip();
+  z.file("__MACOSX/library.json", "junk");
+  z.file(
+    "pagevoice-library/library.json",
+    JSON.stringify({ version: 1, books: [{ id: "a", ...book() }] }),
+  );
+  z.file("pagevoice-library/covers/a", PNG);
+  const [id] = await a.importBackup(
+    new Blob([
+      await z.generateAsync({ type: "uint8array", compression: "DEFLATE" }),
+    ]),
+  );
+  expect(a.get(id).coverBlob.type).toBe("image/png");
 });
 it("reports files that are not backups", async () => {
   const a = await store(),

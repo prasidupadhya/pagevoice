@@ -1,15 +1,18 @@
 @import "@fontsource-variable/atkinson-hyperlegible-next/wght.css";
-@import "@fontsource-variable/literata/opsz.css";
+@import "@fontsource-variable/hanken-grotesk/wght.css";
+@import "@fontsource-variable/source-serif-4/opsz.css";
 
 /*
  * PageVoice: ink on paper, and one colour. Highlighter yellow marks where the
  * voice is (the sentence being read, the play button, the place in the book)
- * and nothing else. Literata sets the book's words; Atkinson Hyperlegible, drawn
- * for readers with low vision, sets the app's. Themes only change these colours.
+ * and nothing else. Source Serif sets the book's words and Hanken Grotesk the
+ * app's; Atkinson Hyperlegible, drawn for readers with low vision, can replace
+ * the book's. Themes only change these colours.
  */
 :root {
-  --sans: "Atkinson Hyperlegible Next Variable", system-ui, sans-serif;
-  --serif: "Literata Variable", Georgia, serif;
+  --sans: "Hanken Grotesk Variable", system-ui, sans-serif;
+  --serif: "Source Serif 4 Variable", Georgia, serif;
+  --legible: "Atkinson Hyperlegible Next Variable", system-ui, sans-serif;
 
   --text-sm: 0.9375rem;
   --text-lg: 1.1875rem;

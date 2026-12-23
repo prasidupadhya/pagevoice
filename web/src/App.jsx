@@ -56,15 +56,19 @@ export default function App() {
     [storage, setStorage] = useState({ usage: 0, quota: 0 }),
     [online, setOnline] = useState(navigator.onLine),
     [installPrompt, setInstallPrompt] = useState(null),
-    [updateApp, setUpdateApp] = useState(null);
+    [updateApp, setUpdateApp] = useState(null),
+    [backupTask, setBackupTask] = useState(null);
   const picker = useRef(null),
     backupPicker = useRef(null),
     toastTimer = useRef(null);
-  const t = (key, params = {}) =>
-    Object.entries(params).reduce(
+  // A counted text holds its singular and its plural: "{n} page|{n} pages".
+  const t = (key, params = {}) => {
+    const forms = ((prefs.locale === "es" ? es : en)[key] || key).split("|");
+    return Object.entries(params).reduce(
       (s, [k, v]) => s.replaceAll(`{${k}}`, String(v)),
-      (prefs.locale === "es" ? es : en)[key] || key,
+      forms[params.n === 1 ? 0 : forms.length - 1],
     );
+  };
   const notify = (message, action = null) => {
     clearTimeout(toastTimer.current);
     setToast({ message, action });
@@ -159,6 +163,13 @@ export default function App() {
     } catch (e) {
       api.setError(errorCode(e));
     }
+  };
+  // A large library takes a while to pack or check, so the button shows it.
+  const runBackup = async (task, fn) => {
+    setBackupTask(task);
+    api.setError(null);
+    await perform(fn);
+    setBackupTask(null);
   };
   const openBook = (id) => {
     setSelected(id);
@@ -267,16 +278,16 @@ export default function App() {
         type="file"
         accept=".zip"
         tabIndex={-1}
-        onChange={(e) =>
-          perform(async () => {
-            const file = e.target.files[0];
-            e.target.value = "";
-            if (!file) return;
-            await api.refs.current.store.importBackup(file);
-            api.sync();
-            notify(t("imported"));
-          })
-        }
+        onChange={(e) => {
+          const file = e.target.files[0];
+          e.target.value = "";
+          if (file)
+            runBackup("import", async () => {
+              const added = await api.refs.current.store.importBackup(file);
+              api.sync();
+              notify(t("imported", { n: added.length }));
+            });
+        }}
         aria-label={t("importBackup")}
       />
       {api.error && (
@@ -413,24 +424,35 @@ export default function App() {
                 {api.books.length > 0 && (
                   <button
                     className="small"
+                    disabled={!!backupTask}
                     onClick={() =>
-                      perform(async () => {
+                      runBackup("export", async () => {
                         const { blob, complete } =
                           await api.refs.current.store.backup();
-                        downloadBlob(blob, "pagevoice-library.zip");
+                        const today = new Date().toLocaleDateString("sv");
+                        downloadBlob(blob, `pagevoice-library-${today}.zip`);
                         notify(t(complete ? "backupDone" : "backupPartial"));
                       })
                     }
                   >
-                    <Download size={16} aria-hidden="true" />
+                    {backupTask === "export" ? (
+                      <LoaderCircle className="spin" size={16} />
+                    ) : (
+                      <Download size={16} aria-hidden="true" />
+                    )}
                     {t("backup")}
                   </button>
                 )}
                 <button
                   className="small"
+                  disabled={!!backupTask}
                   onClick={() => backupPicker.current.click()}
                 >
-                  <Upload size={16} aria-hidden="true" />
+                  {backupTask === "import" ? (
+                    <LoaderCircle className="spin" size={16} />
+                  ) : (
+                    <Upload size={16} aria-hidden="true" />
+                  )}
                   {t("importBackup")}
                 </button>
                 {installPrompt && (
@@ -555,6 +577,8 @@ export default function App() {
         >
           <h3>{t("privacyStoredTitle")}</h3>
           <p>{t("privacyStored")}</p>
+          <h3>{t("privacyBackupTitle")}</h3>
+          <p>{t("privacyBackup")}</p>
           <h3>{t("privacyNetworkTitle")}</h3>
           <p>{t("privacyNetwork")}</p>
           <h3>{t("modelLicense")}</h3>
@@ -577,10 +601,6 @@ export default function App() {
             >
               {t("sourceCode")}
             </a>
-          </p>
-          <p className="muted">
-            {t("contact")}{" "}
-            <a href="mailto:support@pagevoice.tech">support@pagevoice.tech</a>
           </p>
         </Modal>
       )}

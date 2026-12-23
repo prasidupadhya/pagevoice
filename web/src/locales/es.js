@@ -68,6 +68,7 @@ export default {
   pdfPageLimit: "El PDF supera el límite de 2500 páginas.",
   pdfTextLimit: "El PDF supera el límite de texto.",
   invalidBackup: "La copia de PageVoice no es válida.",
+  damagedBackup: "Esta copia está dañada. No se importó nada.",
   backupLimit: "Las copias están limitadas a 512 MB.",
   downloadFailed:
     "No se pudo obtener un archivo. Revisa tu conexión e inténtalo de nuevo.",
@@ -197,11 +198,11 @@ export default {
   backupDone: "Copia de la biblioteca descargada",
   backupPartial:
     "Copia de la biblioteca descargada. Parte del audio o de los archivos originales no cabía en 512 MB; incluye todos tus libros, marcadores y posiciones.",
-  imported: "Copia importada",
+  imported: "Se importó {n} libro.|Se importaron {n} libros.",
   licenses: "Licencias y avisos de código fuente",
   modelLicense: "Voces y tipografías",
   creditsNames:
-    "Voces: Phonon 31M de Gradium, Apache-2.0 (inglés); Kokoro-82M, Apache-2.0, y la voz Sharvard para Piper, MIT (español); eSpeak NG, GPL-3.0. Reconocimiento de texto: Tesseract, Apache-2.0. ONNX Runtime, MIT. Literata y Atkinson Hyperlegible Next, SIL OFL-1.1.",
+    "Voces: Phonon 31M de Gradium, Apache-2.0 (inglés); Kokoro-82M, Apache-2.0, y la voz Sharvard para Piper, MIT (español); eSpeak NG, GPL-3.0. Reconocimiento de texto: Tesseract, Apache-2.0. ONNX Runtime, MIT. Source Serif 4, Hanken Grotesk y Atkinson Hyperlegible Next, SIL OFL-1.1.",
   limits: "Límites",
   limitsBody:
     "La primera escucha obtiene una voz: unos 72 MB en inglés y entre 111 y 127 MB en español. El reconocimiento de texto y la detección de hablantes pueden equivocarse. La preparación del audio puede detenerse con esta pestaña en segundo plano.",
@@ -233,6 +234,9 @@ export default {
   privacyStoredTitle: "Dónde están tus documentos",
   privacyStored:
     "Los archivos importados, las posiciones de lectura, los marcadores y el audio generado se guardan en el almacenamiento de este navegador (IndexedDB y el sistema de archivos privado del origen), en este dispositivo. PageVoice no tiene cuentas ni un servidor que reciba tus documentos. Eliminar un libro o borrar los datos del sitio lo borra; exporta una copia de la biblioteca para conservarla.",
+  privacyBackupTitle: "Qué contiene una copia",
+  privacyBackup:
+    "Un archivo ZIP con tus libros, portadas, marcadores, posiciones de lectura y audio preparado, como simples datos. Nada de lo que contiene se ejecuta. Al importarla se comprueba cada parte, se conserva solo lo que PageVoice conoce y se descarta el resto, así que una copia no puede introducir un programa en tu biblioteca.",
   privacyNetworkTitle: "Qué usa la red",
   privacyNetwork:
     "La narración y el reconocimiento de texto se ejecutan en este dispositivo: no se envía ningún texto de tus libros. La primera vez que escuchas, los archivos de la voz se obtienen de Hugging Face; la primera vez que importas un PDF escaneado, los datos de reconocimiento de texto se obtienen de jsDelivr. Son archivos fijos verificados con hashes, y las solicitudes no contienen texto de tus documentos. La política de seguridad de contenido bloquea conexiones con otros servidores. PageVoice no incluye analítica ni seguimiento.",
@@ -245,9 +249,9 @@ export default {
   clearSearch: "Borrar búsqueda",
   lastOpened: "Abierto {time}",
   addedOn: "Añadido {time}",
-  pages: "{n} páginas",
+  pages: "{n} página|{n} páginas",
   pageOne: "1 página",
-  sectionsCount: "{n} secciones",
+  sectionsCount: "{n} sección|{n} secciones",
   sectionOne: "1 sección",
   sectionOf: "Sección {current} de {total}",
   audioReady: "{n}/{total} con audio",
@@ -261,12 +265,13 @@ export default {
   focusMode: "Modo concentración",
   exitFocus: "Salir del modo concentración",
   searching: "Buscando…",
-  results: "{n} pasajes",
+  results: "{n} pasaje|{n} pasajes",
   resultOne: "1 pasaje",
   structure: "Estructura",
   structureHelp:
     "Secciones detectadas en el documento. Corrige un título, el tipo de sección o dónde empieza la escucha si algo no encaja.",
-  reviewSections: "{n} secciones · {review} por revisar",
+  reviewSections:
+    "{n} sección · {review} por revisar|{n} secciones · {review} por revisar",
   editSection: "Editar sección",
   clipboardFailed:
     "No se pudo copiar la cita porque el navegador bloqueó el portapapeles.",
@@ -295,7 +300,6 @@ export default {
   importingQueue: "{index} de {total}",
   cacheTooLarge:
     "Este navegador no pudo guardar un archivo tan grande. Prueba Chromium o Firefox.",
-  contact: "Contacto:",
   voiceHelp:
     "Todas las voces funcionan en este dispositivo. Cada voz se obtiene la primera vez que la usas y después funciona sin conexión. Escucha una muestra antes de elegir.",
   noVoicesForLanguage:
@@ -332,5 +336,5 @@ export default {
   typeface: "Tipografía",
   fontBook: "Libro",
   fontClear: "Alta legibilidad",
-  lines: "{n} líneas",
+  lines: "{n} línea|{n} líneas",
 };

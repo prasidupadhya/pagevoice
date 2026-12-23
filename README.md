@@ -8,7 +8,6 @@ offline after the first listen. Nothing is uploaded.
 | --- | --- |
 | Website | <https://www.pagevoice.tech> (app at <https://www.pagevoice.tech/app/>) |
 | Status | Open beta |
-| Contact | [support@pagevoice.tech](mailto:support@pagevoice.tech) |
 | Source code | This repository, MIT licensed (see [License](#license)) |
 
 <picture>
@@ -117,6 +116,11 @@ What this does not guarantee:
 - **Languages.** Narration is set up for English and Spanish text.
 - **Storage.** Books live in one browser on one device. There is no sync and no
   sharing. Export a backup to move your library.
+- A backup is a ZIP file of plain data: `library.json`, your original books, covers and
+  WAV audio. Importing treats it as untrusted: every entry is measured while it is
+  unpacked and compared with its checksum, only known fields are kept, and a file is
+  kept only if its first bytes are those of a PDF, EPUB, image or WAV. Nothing in it is
+  run ([`backup.js`](web/src/offline/backup.js)).
 - **No generated answers.** Search finds passages. PageVoice does not summarize or
   answer questions yet.
 
@@ -216,6 +220,7 @@ web/
   index.html          Public introduction page (static HTML)
   app/index.html      The reader application (React)
   404.html            Not-found page
+  licenses/           Credits and licenses page
   src/App.jsx         App shell, library, import feedback, dialogs
   src/ui/             Reader, player, library, display menu, find-in-book
   src/browser/        Parsing (pdf.js, xmldom), sentences, language detection,
@@ -335,7 +340,8 @@ social image from the real app. The voice measurements are in
 
 CPU narration may prepare slower than real time; browsers can suspend background
 tabs, and a closed tab stops preparing. Backups are
-limited to 512 MB: audio that does not fit is left out and can be generated again. Optional analysis caps 12,000 passage
+limited to 512 MB: audio that does not fit is left out and can be generated again.
+Optional analysis caps 12,000 passage
 windows. OCR, dialogue attribution, language detection and section classification can
 need correction. Highlighting follows sentences, not individual words.
 

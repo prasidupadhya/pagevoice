@@ -1,9 +1,5 @@
 import { NARRATION, currentVoice, defaultVoice } from "./engines";
-// JSZip is only needed for backups, so it stays out of the startup bundle.
-const loadZip = async () => (await import("jszip")).default;
-
-const BACKUP_LIMIT = 512 * 1024 * 1024;
-const BACKUP_ENTRIES = 50000;
+import { BACKUP_ENTRIES, BACKUP_LIMIT, loadZip, readBackup } from "./backup";
 
 const request = (value) =>
   new Promise((resolve, reject) => {
@@ -775,84 +771,32 @@ export class LibraryStore {
       complete,
     };
   }
+  /** Adds the books of a backup. Everything is checked first; imports get new
+   * IDs and cannot replace existing books. */
   async importBackup(file) {
-    if (file.size > BACKUP_LIMIT) throw new Error("backupLimit");
-    const JSZip = await loadZip();
-    const invalid = () => {
-      throw new Error("invalidBackup");
-    };
-    const zip = await JSZip.loadAsync(await file.arrayBuffer()).catch(invalid);
-    const entries = Object.values(zip.files);
-    if (
-      entries.length > BACKUP_ENTRIES ||
-      entries.reduce((s, f) => s + (f._data?.uncompressedSize || 0), 0) >
-        BACKUP_LIMIT
-    )
-      throw new Error("backupLimit");
-    const manifest = zip.file("library.json");
-    if (!manifest) invalid();
-    const data = await manifest.async("string").then(JSON.parse).catch(invalid);
-    if (
-      data?.version !== 1 ||
-      !Array.isArray(data.books) ||
-      data.books.length > 1000
-    )
-      throw new Error("invalidBackup");
-    // Validate everything before mutation; imports get new IDs and cannot replace existing books.
-    for (const b of data.books)
-      if (
-        !/^[\w-]{1,80}$/u.test(b?.id) ||
-        !["en", "es"].includes(b.language) ||
-        !Array.isArray(b.chapters) ||
-        !b.chapters.length ||
-        !b.chapters.every(
-          (c) =>
-            typeof c.title === "string" &&
-            Array.isArray(c.sentences) &&
-            c.sentences.every((s) => typeof s === "string") &&
-            (!c.paragraphs ||
-              (Array.isArray(c.paragraphs) &&
-                c.paragraphs.every(Number.isInteger))),
-        )
-      )
-        throw new Error("invalidBackup");
+    const { books, read } = await readBackup(file);
     const added = [];
     try {
-      for (const b of data.books) {
-        const oldId = b.id;
+      for (const b of books) {
         const id = crypto.randomUUID();
         // Audio from an earlier narration service is left out and regenerated.
-        const settings = migratedSettings(b),
-          prepared = settings ? {} : b.prepared || {};
-        const book = await this.add(
+        const settings = migratedSettings(b);
+        await this.add(
           {
             ...b,
             id,
-            deletedAt: null,
             prepared: {},
             settings: settings || b.settings,
-            coverBlob: await zip.file(`covers/${oldId}`)?.async("blob"),
-            sourceFile: await zip.file(`sources/${oldId}`)?.async("blob"),
+            coverBlob: await read("cover", `covers/${b.id}`),
+            sourceFile: await read("source", `sources/${b.id}`),
           },
           true,
         );
-        added.push(book.id);
-        for (const [row, a] of Object.entries(prepared)) {
-          if (
-            !/^\d+:\d+$/u.test(row) ||
-            !/^[a-f\d]{64}$/u.test(a.signature) ||
-            a.key !== `${oldId}/${row}/${a.signature}`
-          )
-            throw new Error("invalidBackup");
-          const blob = await zip.file(`audio/${a.key}.wav`)?.async("blob");
-          if (blob)
-            await this.putAudio(
-              id,
-              row,
-              a.signature,
-              blob.slice(0, blob.size, "audio/wav"),
-              a,
-            );
+        added.push(id);
+        if (settings) continue;
+        for (const [row, audio] of Object.entries(b.prepared)) {
+          const blob = await read("audio", `audio/${audio.key}.wav`);
+          if (blob) await this.putAudio(id, row, audio.signature, blob, audio);
         }
       }
       return added;

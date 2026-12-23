@@ -62,6 +62,7 @@ export default {
   pdfPageLimit: "This PDF exceeds the 2,500 page safety limit.",
   pdfTextLimit: "This PDF exceeds the text safety limit.",
   invalidBackup: "This is not a valid PageVoice backup.",
+  damagedBackup: "This backup is damaged. Nothing was imported.",
   backupLimit: "Backups are limited to 512 MB.",
   downloadFailed:
     "A file could not be fetched. Check your connection and try again.",
@@ -191,11 +192,11 @@ export default {
   backupDone: "Library backup downloaded",
   backupPartial:
     "Library backup downloaded. Some audio or original files did not fit in 512 MB; your books, bookmarks and positions are all included.",
-  imported: "Backup imported",
+  imported: "Imported {n} book.|Imported {n} books.",
   licenses: "Open licenses & source notices",
   modelLicense: "Voices and fonts",
   creditsNames:
-    "Voices: Phonon 31M by Gradium, Apache-2.0 (English); Kokoro-82M, Apache-2.0, and the Sharvard voice for Piper, MIT (Spanish); eSpeak NG, GPL-3.0. Text recognition: Tesseract, Apache-2.0. ONNX Runtime, MIT. Literata and Atkinson Hyperlegible Next, SIL OFL-1.1.",
+    "Voices: Phonon 31M by Gradium, Apache-2.0 (English); Kokoro-82M, Apache-2.0, and the Sharvard voice for Piper, MIT (Spanish); eSpeak NG, GPL-3.0. Text recognition: Tesseract, Apache-2.0. ONNX Runtime, MIT. Source Serif 4, Hanken Grotesk and Atkinson Hyperlegible Next, SIL OFL-1.1.",
   limits: "Limits",
   limitsBody:
     "The first listen fetches a voice: about 72 MB for English and 111 to 127 MB for Spanish. Text recognition and speaker detection can be wrong. Audio preparation may pause while this tab is in the background.",
@@ -226,6 +227,9 @@ export default {
   privacyStoredTitle: "Where your documents are",
   privacyStored:
     "Imported files, reading positions, bookmarks and generated audio are saved in this browser's storage (IndexedDB and the origin private file system) on this device. PageVoice has no accounts and no server that receives your documents. Removing a book or clearing site data deletes it; export a library backup to keep a copy.",
+  privacyBackupTitle: "What a backup holds",
+  privacyBackup:
+    "A ZIP file with your books, covers, bookmarks, reading positions and prepared audio, as plain data. Nothing in it is ever run. Importing checks every part, keeps only what PageVoice knows, and leaves out the rest, so a backup cannot carry a program into your library.",
   privacyNetworkTitle: "What uses the network",
   privacyNetwork:
     "Narration and text recognition run on this device: no text from your books is sent anywhere. The first time you listen, the voice files are fetched from Hugging Face; the first time you import a scanned PDF, the text recognition data is fetched from jsDelivr. These are fixed files checked against pinned hashes, and the requests contain no document text. The app's content security policy blocks connections to other servers. PageVoice includes no analytics or tracking.",
@@ -238,9 +242,9 @@ export default {
   clearSearch: "Clear search",
   lastOpened: "Opened {time}",
   addedOn: "Added {time}",
-  pages: "{n} pages",
+  pages: "{n} page|{n} pages",
   pageOne: "1 page",
-  sectionsCount: "{n} sections",
+  sectionsCount: "{n} section|{n} sections",
   sectionOne: "1 section",
   sectionOf: "Section {current} of {total}",
   audioReady: "{n}/{total} with audio",
@@ -254,12 +258,13 @@ export default {
   focusMode: "Focus mode",
   exitFocus: "Exit focus mode",
   searching: "Searching…",
-  results: "{n} passages",
+  results: "{n} passage|{n} passages",
   resultOne: "1 passage",
   structure: "Structure",
   structureHelp:
     "Sections detected in the document. Correct a title, a section kind or where listening starts if something looks wrong.",
-  reviewSections: "{n} sections · {review} to review",
+  reviewSections:
+    "{n} section · {review} to review|{n} sections · {review} to review",
   editSection: "Edit section",
   clipboardFailed:
     "The citation could not be copied because the browser blocked clipboard access.",
@@ -288,7 +293,6 @@ export default {
   importingQueue: "{index} of {total}",
   cacheTooLarge:
     "This browser could not store a file this large. Try Chromium or Firefox.",
-  contact: "Contact:",
   voiceHelp:
     "Every voice runs on this device. A voice is fetched the first time you use it and works offline after that. Play a sample before you choose.",
   noVoicesForLanguage:
@@ -325,5 +329,5 @@ export default {
   typeface: "Typeface",
   fontBook: "Book",
   fontClear: "High legibility",
-  lines: "{n} lines",
+  lines: "{n} line|{n} lines",
 };

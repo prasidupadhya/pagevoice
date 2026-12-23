@@ -133,10 +133,15 @@ export default defineConfig(({ command }) => ({
   worker: { format: "es" },
   build: {
     chunkSizeWarningLimit: 1500,
+    // The content policy allows fonts from files only, not written into the CSS.
+    assetsInlineLimit: (file) => (file.endsWith(".woff2") ? false : undefined),
     rollupOptions: {
       input: {
         home: fileURLToPath(new URL("index.html", import.meta.url)),
         app: fileURLToPath(new URL("app/index.html", import.meta.url)),
+        credits: fileURLToPath(
+          new URL("licenses/credits.html", import.meta.url),
+        ),
         notFound: fileURLToPath(new URL("404.html", import.meta.url)),
       },
     },

@@ -77,10 +77,12 @@
     <a class="skip-link" href="#main">Skip to content</a>
     <header class="site-header">
       <a class="brand" href="/">PageVoice</a>
-      <a href="https://github.com/prasidupadhya/pagevoice" rel="noreferrer"
-        >GitHub</a
-      >
-      <a class="button" href="/app/" data-open-app>Open PageVoice</a>
+      <nav aria-label="Main">
+        <a href="https://github.com/prasidupadhya/pagevoice" rel="noreferrer"
+          >GitHub</a
+        >
+        <a class="button" href="/app/" data-open-app>Open PageVoice</a>
+      </nav>
     </header>
 
     <main id="main">
@@ -99,53 +101,61 @@
       </section>
 
       <section class="sample" aria-label="Voice sample">
-        <blockquote lang="en" data-src="/samples/en.m4a">
-          <span class="lit" data-at="0"
-            >High above the city, on a tall column, stood the statue of the
-            Happy Prince.</span
-          >
-          <span data-at="5.6"
-            >He was gilded all over with thin leaves of fine gold, for eyes he
-            had two bright sapphires, and a large red ruby glowed on his
-            sword-hilt.</span
-          >
-          <span data-at="14.55">He was very much admired indeed.</span>
-        </blockquote>
-        <blockquote lang="es" data-src="/samples/es.m4a" hidden>
-          <span class="lit" data-at="0"
-            >En un lugar de la Mancha, de cuyo nombre no quiero acordarme, no ha
-            mucho tiempo que vivía un hidalgo de los de lanza en astillero,
-            adarga antigua, rocín flaco y galgo corredor.</span
-          >
-          <span data-at="9.98"
-            >Frisaba la edad de nuestro hidalgo con los cincuenta años.</span
-          >
-          <span data-at="13.72"
-            >Era de complexión recia, seco de carnes, enjuto de rostro, gran
-            madrugador y amigo de la caza.</span
-          >
-        </blockquote>
+        <div class="stack">
+          <blockquote lang="en" data-src="/samples/en.m4a">
+            <span class="lit" data-at="0"
+              >High above the city, on a tall column, stood the statue of the
+              Happy Prince.</span
+            >
+            <span data-at="5.6"
+              >He was gilded all over with thin leaves of fine gold, for eyes he
+              had two bright sapphires, and a large red ruby glowed on his
+              sword-hilt.</span
+            >
+            <span data-at="14.55">He was very much admired indeed.</span>
+          </blockquote>
+          <blockquote lang="es" data-src="/samples/es.m4a" hidden>
+            <span class="lit" data-at="0"
+              >En un lugar de la Mancha, de cuyo nombre no quiero acordarme, no
+              ha mucho tiempo que vivía un hidalgo de los de lanza en astillero,
+              adarga antigua, rocín flaco y galgo corredor.</span
+            >
+            <span data-at="9.98"
+              >Frisaba la edad de nuestro hidalgo con los cincuenta años.</span
+            >
+          </blockquote>
+          <i class="caret" aria-hidden="true" hidden></i>
+        </div>
         <div class="sample-bar">
-          <button
-            class="play-button"
-            type="button"
-            aria-label="Play the sample"
-          >
-            <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">
-              <path class="icon-play" d="M7 4v16l13-8z" />
-              <path class="icon-pause" d="M6 4h4v16H6zM14 4h4v16h-4z" />
-            </svg>
-          </button>
-          <p>
-            <strong data-lang="en">Hadley reads Oscar Wilde</strong>
-            <strong data-lang="es" hidden
-              >Dora reads Miguel de Cervantes</strong
+          <div class="sample-player">
+            <button
+              class="play-button"
+              type="button"
+              aria-label="Play the sample"
             >
-            <span
-              >Recorded in PageVoice, in a browser. This is the voice you
-              get.</span
-            >
-          </p>
+              <svg
+                viewBox="0 0 24 24"
+                width="26"
+                height="26"
+                aria-hidden="true"
+              >
+                <path class="icon-play" d="M7 4v16l13-8z" />
+                <path class="icon-pause" d="M6 4h4v16H6zM14 4h4v16h-4z" />
+              </svg>
+            </button>
+            <p>
+              <strong class="stack"
+                ><span data-lang="en">Hadley reads Oscar Wilde</span
+                ><span data-lang="es" hidden
+                  >Dora reads Miguel de Cervantes</span
+                ></strong
+              >
+              <span
+                >Recorded in PageVoice, in a browser. This is the voice you
+                get.</span
+              >
+            </p>
+          </div>
           <div
             class="sample-languages"
             role="group"
@@ -222,20 +232,17 @@
 
       <section class="private" id="privacy">
         <h2>Your books never leave your device.</h2>
-        <div>
-          <p>
-            There is no server to send them to. Reading, search, text
-            recognition and speech all run inside your browser, and your library
-            is stored there too. There are no analytics.
-          </p>
-          <p>
-            The network is used to load the app and to fetch two things once: a
-            voice, the first time you listen (about 72&nbsp;MB for English, 111
-            to 127&nbsp;MB for Spanish), and text recognition, the first time
-            you open a scanned PDF (25&nbsp;MB). After that, PageVoice works
-            offline.
-          </p>
-        </div>
+        <p>
+          There is no server to send them to. Reading, search, text recognition
+          and speech all run inside your browser, and your library is stored
+          there too. There are no analytics.
+        </p>
+        <p>
+          The network is used to load the app and to fetch two things once: a
+          voice, the first time you listen (about 72&nbsp;MB for English, 111 to
+          127&nbsp;MB for Spanish), and text recognition, the first time you
+          open a scanned PDF (25&nbsp;MB). After that, PageVoice works offline.
+        </p>
       </section>
 
       <section class="formats" id="formats">
@@ -275,10 +282,7 @@
     </main>
 
     <footer class="site-footer">
-      <p>
-        PageVoice is in open beta, under the MIT license.
-        <a href="mailto:support@pagevoice.tech">support@pagevoice.tech</a>
-      </p>
+      <p>PageVoice is in open beta, under the MIT license.</p>
       <nav aria-label="Footer">
         <a href="https://github.com/prasidupadhya/pagevoice" rel="noreferrer"
           >Source code</a

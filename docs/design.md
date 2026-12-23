@@ -12,11 +12,22 @@ use ink. The spoken sentence also has a line under it, so it does not depend on 
 
 ## Two typefaces, two jobs
 
-- **Literata** sets the book's words: text, titles and covers.
-- **Atkinson Hyperlegible Next**, drawn for readers with low vision, sets the app's
-  words. A reader can choose it for the book too.
+- **Source Serif 4** sets the book's words: text, titles, covers and headlines. Its
+  optical sizes keep small text sturdy and large text fine.
+- **Hanken Grotesk** sets the app's words, with figures that line up.
 
-Both are self-hosted, under the SIL Open Font License.
+A reader can set the book in **Atkinson Hyperlegible Next**, drawn for low vision. All
+three are self-hosted, under the SIL Open Font License.
+
+## Alignment
+
+- On the public pages every section has the same three columns, so text starts on one of
+  three lines. On a phone there is one.
+- In the reader, the bar, the contents and the player start and end on the same two
+  lines (`--inset`). Tabs and play button are centred in the window. An icon button is
+  wider than its icon, so it moves out until the icon is on the line.
+- The two passages of the voice sample lie in one place. Changing the language retypes
+  the passage, and nothing around it moves.
 
 ## The reader
 
