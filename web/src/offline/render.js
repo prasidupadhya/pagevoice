@@ -61,6 +61,7 @@ export async function loadVoiceFiles(assets, models, onProgress) {
         throw Error("quotaExceeded", { cause: error });
       if (["cacheTooLarge", "assetIntegrity"].includes(error.message))
         throw error;
+      console.warn("Voice download failed:", error);
       throw Error("voiceLoadFailed", { cause: error });
     }
 }

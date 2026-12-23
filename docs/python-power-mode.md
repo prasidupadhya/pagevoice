@@ -1,11 +1,7 @@
-# Historical Python power mode documentation
+# Python power mode
 
-This file preserves documentation for the optional Python CLI and API. Website,
-Edge-voice and PocketBase instructions below describe the previous web release.
-The current Vercel reader is a separate static offline app; it never calls these
-services. Follow the current [README](../README.md) for the website.
-
-# PageVoice
+An optional command-line tool and local server. The website is a separate, static
+app and never calls it; see the [README](../README.md).
 
 Turn English or Spanish PDFs and EPUBs into chaptered M4B or MP3 audiobooks.
 **Your library, extraction, book analysis and exports are local. Narration uses
@@ -18,7 +14,7 @@ shown in the website. There are no accounts, API keys or automatic model downloa
 ## Setup
 
 Tested with Python **3.10.12**, Node **22.13.1**, npm **10.9.2**, FFmpeg/ffprobe
-**8.1** and macOS arm64. Python 3.10–3.13 and Node22.12+ are declared supported;
+**8.1** and macOS arm64. Python 3.11.5–3.13 and Node22.12+ are declared supported;
 other operating systems have not received the same real-audio verification.
 Dependencies are pinned in `pyproject.toml`, `requirements-core.lock` and
 `web/package-lock.json`.
@@ -137,8 +133,7 @@ It does not claim semantic understanding or generate unsupported answers.
   does not send book passages to an AI service. It is lexical retrieval, not
   embeddings: synonyms and paraphrases may not match.
 
-See [the module](rag/README.md), [TTS research](docs/tts-research.md) and
-[API reference](docs/api.md), and [recorded verification](docs/quality-verification.md).
+See [the module](../rag/README.md) and the [API reference](api.md).
 
 ## CLI and recovery
 
@@ -175,7 +170,7 @@ Tests cover native/scanned PDFs, EPUB text preservation, sentence boundaries,
 retrieval/review, audio joins, metadata, crash recovery, sentence regeneration,
 network consent and20-sentence playback. Real Edge checks verify requests and
 WAV output; silence measurements are not a substitute for subjective listening
-or a word-accuracy benchmark. Historical phase reports describe earlier versions.
+or a word-accuracy benchmark.
 
 ## Known limits
 
@@ -188,14 +183,12 @@ per-sentence WAVs and final assembly. No product can promise perfect narration o
 every document; the app exposes source evidence and corrections rather than hiding
 these limits.
 
-
 “Listen from here” is clickable before online consent and after changing settings.
 It requests explicit Microsoft permission when needed, saves pending settings,
 then prepares audio from the selected chapter. Playback begins at20 consecutive
 ready sentences (or all remaining sentences when fewer remain), while the worker
 continues preparing the audiobook. Existing Mexican voice selections migrate to
 Spain's default when settings are next saved; existing audio is preserved on disk.
-
 
 Edge permission is checked by default in the reader, with a visible text-transfer
 notice and opt-out. A narration action is still required; there is no speech request
@@ -219,7 +212,7 @@ generic “About…” narrative headings, recognizes numbered headings and refe
 and skips short part dividers when suggesting a narrative listening start. Manual
 reviews and document roles stay authoritative. Partial stem search is labelled as
 partial evidence, below complete exact/phrase/stem matches; it does not invent
-synonyms or answers. See [measured verification](docs/automatic-reader-verification.md).
+synonyms or answers.
 
 ## Remove a book
 
@@ -233,49 +226,15 @@ CLI: `pagevoice delete sessions/<id>` waits for the same safe deletion/purge.
 
 ### Hosted deployment
 
-The React reader can run on Vercel. Public, persistent guest libraries require
-PocketBase and the Python worker on an HTTPS container host with persistent volumes.
-No signup form is shown: each browser gets a random private guest key. Books and
-finished audio are stored on the PageVoice server; library metadata is also stored
-in PocketBase. Visitors cannot see each other's books. Losing browser storage loses
-access to that guest library, so this is not a recoverable account system.
-See [deployment instructions](docs/deployment.md). Local mode remains available.
-
-### Run on Vercel (private guest libraries)
-
-Deploy from the repository root with Node 22. The checked-in `vercel.json` builds
-`web/` and serves its static output. Vite embeds an exact-origin browser CSP from
-these **public** Vercel environment variables:
-
-| Variable | Example | Purpose |
-| --- | --- | --- |
-| `VITE_API_BASE_URL` | `https://api.example.com` | PageVoice FastAPI/worker origin |
-| `VITE_POCKETBASE_URL` | `https://identity.example.com` | PocketBase guest identity and metadata origin |
-
-Set both for Production, redeploy, and configure those two services on a persistent
-HTTPS host as described in [docs/deployment.md](docs/deployment.md). No access token
-or PocketBase superuser credential belongs in Vercel. A frontend-only deployment
-cannot make Edge audio, OCR, M4B/MP3, or persistent books; it shows setup guidance
-until the two origins are configured. This is a real hosting requirement, not a
-frontend setting that can synthesize audio on its own.
-
-The older in-memory browser reader remains available in local development without
-either variable. It parses EPUB/PDF in a Web Worker and uses available device
-voices, with no export and no storage across refresh. The hosted guest setup uses
-the eleven verified Edge profiles in [Voices](#voices) and requires explicit
-Microsoft narration consent. Existing shared-token API deployments still work
-when explicitly configured, but share one library and are unsuitable for a public
-site.
-
-See the [browser-mode design notes and responsive screenshots](docs/design.md)
-for the visual principles, theme tokens and before/after captures.
+An earlier design ran this server for many guests. It is archived in
+[`legacy/hosted-backend`](../legacy/hosted-backend/README.md).
 
 ### Measured local book analysis
 
 Default analysis/search remains offline and non-generative. EN/ES stemming,
 phrase/proximity queries, labelled typo fallback, source citations and extractive
-book features are documented in [rag/README.md](rag/README.md). The fixed 112-query
+book features are documented in [rag/README.md](../rag/README.md). The fixed 112-query
 regression corpus improved recall@5 from 82% to 94% and MRR from .770 to .937;
 these are development-corpus results, not universal accuracy. The richer index is
 larger/slower than baseline but meets the measured 600-page performance targets.
-See [evaluation details and limitations](docs/rag-eval.md).
+See [evaluation details and limitations](rag-eval.md).

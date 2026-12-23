@@ -9,6 +9,9 @@ MARKERS = {
     'es': set('el la los las de del al que por para con una unos unas su sus se le les ella ellos ellas él en y es son era eran fue fueron había habían como cuando donde desde hacia entre estaba estaban este esta estos estas dijo pero sin un lo allí también muy más'.split()),
 }
 
+# Older books use three-letter codes; the empty ones declare no language.
+CODES = {'eng': 'en', 'spa': 'es', 'und': '', 'mul': '', 'zxx': ''}
+
 
 def detect_language(texts, metadata=None, override=None):
     """Return a supported language plus inspectable evidence, never a probability.
@@ -18,6 +21,7 @@ def detect_language(texts, metadata=None, override=None):
     Unknown text without supported metadata falls back to EN with review required.
     """
     declared = str(metadata or '').strip().lower().replace('_', '-').split('-')[0]
+    declared = CODES.get(declared, declared)
     if override and override != 'auto':
         return {'language': language_code(override), 'source': 'manual',
                 'confidence': 'high', 'review': False, 'scores': {'en': 0, 'es': 0},

@@ -12,6 +12,7 @@ import { encodeWav, speechParts } from "./audio";
 import { RenderQueue, signatureFor, modelsFor, readyRun } from "./render";
 import { MODEL_GROUPS } from "./assets";
 import { voicesFor } from "./voices";
+import { migratedSettings } from "./library";
 
 beforeEach(() => {
   vi.stubGlobal("crypto", webcrypto);
@@ -22,7 +23,7 @@ afterEach(() => vi.unstubAllGlobals());
 const book = (patch = {}) => ({
   id: "b",
   language: "en",
-  settings: { engine: "local", voice: "af_heart", cast: {}, buffer: 5 },
+  settings: { engine: "local", voice: "hadley", cast: {}, buffer: 5 },
   characters: { speakers: {}, characters: [] },
   chapters: [{ title: "One", sentences: ["Hello there.", "A second line."] }],
   prepared: {},
@@ -30,39 +31,54 @@ const book = (patch = {}) => ({
 });
 
 it("offers on-device voices for both book languages, each with pinned files", () => {
-  expect(voicesFor(VOICES, "en").length).toBe(8);
+  expect(voicesFor(VOICES, "en").length).toBe(9);
   expect(voicesFor(VOICES, "es").map((v) => v.id)).toEqual([
-    "davefx",
     "ef_dora",
     "em_alex",
     "sharvard:1",
-    "sharvard:0",
   ]);
   // Spanish has female voices as well as male ones.
   expect(
     voicesFor(VOICES, "es").filter((v) => v.gender === "female").length,
   ).toBe(2);
-  expect(defaultVoice("en")).toBe("af_heart");
-  expect(defaultVoice("es")).toBe("davefx");
+  expect(defaultVoice("en")).toBe("hadley");
+  expect(defaultVoice("es")).toBe("ef_dora");
   expect(defaultVoice("fr")).toBe("");
-  for (const v of VOICES) expect(MODEL_GROUPS[modelFor(v.id)].voice).toBe(true);
-  // Every Kokoro voice style is served by this site, aliased from the URL
-  // kokoro-js asks for.
-  for (const v of VOICES.filter((v) => v.engine === "kokoro"))
+  // Every voice has its own pinned file, except the Piper model's speakers.
+  for (const v of VOICES)
     expect(
-      MODEL_GROUPS.kokoro.files.some(
-        (f) =>
-          f.url === `/runtime/kokoro/${v.id}.bin` &&
-          f.alias.endsWith(`/resolve/main/voices/${v.id}.bin`),
+      MODEL_GROUPS[modelFor(v.id)].files.some((f) =>
+        f.path?.includes(v.id.split(":")[0]),
       ),
     ).toBe(true);
   expect(Object.keys(MODEL_GROUPS)).toEqual([
+    "phonon",
     "kokoro",
-    "kokoro-es",
-    "piper",
     "sharvard",
     "ocr",
   ]);
+});
+
+it("reads books saved with a replaced voice in the closest current one", () => {
+  expect(voiceById("af_heart").id).toBe("hadley");
+  expect(modelFor("davefx")).toBe("kokoro");
+  const settings = {
+    engine: "local",
+    voice: "bm_george",
+    cast: { Ana: "af_bella", Tom: "hugh" },
+    buffer: 20,
+  };
+  expect(migratedSettings({ language: "en", settings })).toEqual({
+    ...settings,
+    voice: "hugh",
+    cast: { Ana: "harper", Tom: "hugh" },
+  });
+  expect(
+    migratedSettings({
+      language: "en",
+      settings: { ...settings, voice: "hugh", cast: {} },
+    }),
+  ).toBeUndefined();
 });
 
 it("encodes 16-bit mono WAV that browsers can play", async () => {
@@ -80,17 +96,17 @@ it("encodes 16-bit mono WAV that browsers can play", async () => {
 
 it("reads pause and voice marks, and skips parts with nothing to say", () => {
   expect(
-    speechParts("Hi [pause:1] there [voice:Ann]friend[/voice]!", "af_heart", {
-      Ann: "bf_emma",
+    speechParts("Hi [pause:1] there [voice:Ann]friend[/voice]!", "hadley", {
+      Ann: "bryony",
     }),
   ).toEqual([
-    { text: "Hi ", voice: "af_heart" },
+    { text: "Hi ", voice: "hadley" },
     { pause: 1 },
-    { text: " there ", voice: "af_heart" },
-    { text: "friend", voice: "bf_emma" },
+    { text: " there ", voice: "hadley" },
+    { text: "friend", voice: "bryony" },
   ]);
-  expect(speechParts("* * *", "af_heart")).toEqual([]);
-  expect(() => speechParts("[pause:99]", "af_heart")).toThrow("invalidPause");
+  expect(speechParts("* * *", "hadley")).toEqual([]);
+  expect(() => speechParts("[pause:99]", "hadley")).toThrow("invalidPause");
 });
 
 it("changes a sentence's signature only when what is spoken changes", async () => {
@@ -100,7 +116,7 @@ it("changes a sentence's signature only when what is spoken changes", async () =
   expect(await signatureFor(book(), row)).toBe(base);
   expect(
     await signatureFor(
-      book({ settings: { ...a.settings, voice: "am_adam" } }),
+      book({ settings: { ...a.settings, voice: "easton" } }),
       row,
     ),
   ).not.toBe(base);
@@ -110,19 +126,19 @@ it("changes a sentence's signature only when what is spoken changes", async () =
 });
 
 it("knows which voice files a book needs, including cast voices", () => {
-  expect(modelsFor(book())).toEqual(["kokoro"]);
+  expect(modelsFor(book())).toEqual(["phonon"]);
   expect(
     modelsFor(
       book({
         language: "es",
         settings: {
-          voice: "davefx",
+          voice: "ef_dora",
           cast: { Ana: "sharvard:1" },
           buffer: 5,
         },
       }),
     ),
-  ).toEqual(["piper", "sharvard"]);
+  ).toEqual(["kokoro", "sharvard"]);
 });
 
 it("waits for a short buffer before playback, never longer than the book", () => {
@@ -152,15 +168,15 @@ it("the engine client sends text only to its own worker and reports failures pla
     terminate: vi.fn(),
   };
   const engine = new LocalEngine({ workerFactory: () => worker });
-  const result = await engine.synthesize({ text: "Hi.", voice: "af_heart" });
+  const result = await engine.synthesize({ text: "Hi.", voice: "hadley" });
   expect(result.sampleRate).toBe(24000);
   expect(posted[0].options).toEqual({
     text: "Hi.",
-    voice: "af_heart",
+    voice: "hadley",
     cast: {},
   });
   await expect(
-    engine.synthesize({ text: "bad", voice: "af_heart" }),
+    engine.synthesize({ text: "bad", voice: "hadley" }),
   ).rejects.toThrow("silentAudio");
   await expect(engine.synthesize({ text: "x", voice: "nope" })).rejects.toThrow(
     "voiceUnknown",

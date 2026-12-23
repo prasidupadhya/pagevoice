@@ -9,22 +9,19 @@ const MAX_EXPANDED_BYTES = 200 * 1024 * 1024;
 const MAX_ENTRY_BYTES = 50 * 1024 * 1024;
 const MAX_PDF_PAGES = 2_500;
 const MAX_TEXT_CHARS = 30_000_000;
-const BLOCKS = new Set([
-  "p",
-  "li",
-  "blockquote",
-  "pre",
-  "h1",
-  "h2",
-  "h3",
-  "h4",
-  "td",
-  "th",
-  "dt",
-  "dd",
-  "figcaption",
-]);
-const OMIT = new Set(["head", "nav", "script", "style", "noscript"]);
+// Elements that start and end a run of prose. Text directly inside any of them
+// counts: many books use <div> or bare text instead of <p>.
+const BLOCKS = new Set(
+  (
+    "address article aside blockquote body caption center dd details div dl dt " +
+    "fieldset figcaption figure footer form h1 h2 h3 h4 h5 h6 header hr li " +
+    "main ol p pre section summary table tbody tfoot thead tr ul"
+  ).split(" "),
+);
+const HEADING = /^h[1-4]$/u;
+const OMIT = new Set(
+  "audio head nav noscript script style svg template video".split(" "),
+);
 
 export class ReaderError extends Error {
   constructor(code, message = "") {
@@ -58,13 +55,13 @@ function firstNode(root, name) {
   return nodes(root, name)[0] || null;
 }
 
-function xml(source) {
+function parseMarkup(source, type, tolerated) {
   try {
     const doc = new DOMParser({
       onError(level, message) {
-        if (level !== "warning") throw new Error(message);
+        if (!tolerated.includes(level)) throw new Error(message);
       },
-    }).parseFromString(source, "application/xml");
+    }).parseFromString(source.replace(/^\ufeff/u, ""), type);
     if (
       !doc.documentElement ||
       localName(doc.documentElement) === "parsererror" ||
@@ -74,6 +71,18 @@ function xml(source) {
     return doc;
   } catch {
     throw new ReaderError("invalidBook");
+  }
+}
+
+const xml = (source) => parseMarkup(source, "application/xml", ["warning"]);
+
+/** A content document. The XHTML type knows named entities such as &nbsp;. Books
+ * with unclosed tags are read as HTML instead of being refused. */
+function xhtml(source) {
+  try {
+    return parseMarkup(source, "application/xhtml+xml", ["warning"]);
+  } catch {
+    return parseMarkup(source, "text/html", ["warning", "error"]);
   }
 }
 
@@ -135,36 +144,69 @@ function textOf(node) {
     .join("");
 }
 
+/** The document's prose in reading order, one entry per block. `ids` are the
+ * link targets passed since the previous entry, so a contents link to a wrapper
+ * or an empty anchor labels the text that follows it. */
 function collectBlocks(body) {
   const found = [];
-  const visit = (node) => {
-    if (node.nodeType !== 1 || OMIT.has(localName(node))) return;
-    const name = localName(node);
-    if (BLOCKS.has(name)) {
-      const text = clean(textOf(node));
-      if (text) found.push({ node, name, text });
-      return;
-    }
-    for (const child of childElements(node)) visit(child);
+  let text = "",
+    ids = [],
+    heading = null;
+  const flush = (node) => {
+    const value = clean(text);
+    text = "";
+    if (!value) return;
+    found.push({ node, name: localName(node), text: value, ids });
+    ids = [];
   };
-  for (const child of childElements(body)) visit(child);
-  if (!found.length) {
-    const text = clean(textOf(body));
-    if (text) found.push({ node: body, name: "body", text });
-  }
+  const visit = (node, container) => {
+    if (node.nodeType === 3 || node.nodeType === 4) text += node.nodeValue;
+    if (node.nodeType !== 1) return;
+    const name = localName(node);
+    if (OMIT.has(name)) return;
+    // A heading is one entry, whatever it contains.
+    const block = BLOCKS.has(name) && !heading;
+    if (block) flush(container);
+    else if (BLOCKS.has(name) || ["br", "td", "th"].includes(name)) text += " ";
+    const id = node.getAttribute("id");
+    if (id) ids.push(id);
+    if (block && HEADING.test(name)) heading = node;
+    for (const child of Array.from(node.childNodes))
+      visit(child, block ? node : container);
+    if (block) flush(node);
+    if (heading === node) heading = null;
+  };
+  visit(body, body);
+  flush(body);
   return found;
 }
 
-function anchorFor(node, stopAt) {
-  for (
-    let current = node;
-    current && current !== stopAt;
-    current = current.parentNode
-  ) {
-    const id = current.nodeType === 1 ? current.getAttribute("id") : "";
-    if (id) return id;
+/** Sentences with the index of each paragraph's first one. */
+function splitParagraphs(texts, language) {
+  const sentences = [],
+    paragraphs = [];
+  for (const text of texts) {
+    const split = splitSentences(text, language);
+    if (!split.length) continue;
+    paragraphs.push(sentences.length);
+    sentences.push(...split);
   }
-  return "";
+  return { sentences, paragraphs };
+}
+
+/** Sentences never run across paragraphs, except where a paragraph was broken in
+ * the middle of a sentence, as in books converted from PDF. */
+function joinBroken(paragraphs) {
+  const whole = [];
+  for (const text of paragraphs)
+    if (
+      whole.length &&
+      /[\p{L}\p{N},;-]$/u.test(whole.at(-1)) &&
+      /^\p{Ll}/u.test(text)
+    )
+      whole[whole.length - 1] += ` ${text}`;
+    else whole.push(text);
+  return whole;
 }
 
 function semanticRole(node) {
@@ -216,20 +258,21 @@ async function entryText(zip, path) {
   return entry.async("string");
 }
 
-function navForEpub(zip, manifest, packagePath) {
+/** Contents labels by "path#fragment". Navigation only names sections, so broken
+ * files and links in it are skipped rather than failing the book. */
+async function navForEpub(zip, manifest, packagePath) {
   const navigation = new Map();
   const packageDir = packagePath.split("/").slice(0, -1).join("/");
-  const navItems = Object.values(manifest).filter(
-    (item) =>
-      item.properties?.split(/\s+/u).includes("nav") ||
-      item.mediaType === "application/x-dtbncx+xml",
-  );
-  return Promise.all(
-    navItems.map(async (item) => {
-      const navPath = normalizeEntryPath(packageDir, item.href);
-      const source = await entryText(zip, navPath);
-      const doc = xml(source);
-      if (item.properties?.split(/\s+/u).includes("nav")) {
+  for (const item of Object.values(manifest)) {
+    const isNav = item.properties.split(/\s+/u).includes("nav");
+    if (!isNav && item.mediaType !== "application/x-dtbncx+xml") continue;
+    let links;
+    let base;
+    try {
+      const path = normalizeEntryPath(packageDir, item.href);
+      base = path.split("/").slice(0, -1).join("/");
+      const doc = xhtml(await entryText(zip, path));
+      if (isNav) {
         const navs = nodes(doc, "nav");
         const toc =
           navs.find((node) =>
@@ -237,34 +280,32 @@ function navForEpub(zip, manifest, packagePath) {
               `${node.getAttribute("epub:type")} ${node.getAttribute("role")}`,
             ),
           ) || navs[0];
-        for (const link of nodes(toc || doc, "a")) {
-          const href = link.getAttribute("href");
-          if (!href) continue;
-          const target = resolveHref(
-            navPath.split("/").slice(0, -1).join("/"),
-            href,
-          );
-          navigation.set(
-            `${target.path}#${target.fragment}`,
-            clean(textOf(link)),
-          );
-        }
-      } else {
-        for (const point of nodes(doc, "navpoint")) {
-          const content = nodes(point, "content")[0];
-          const label = nodes(point, "text")[0];
-          const href = content?.getAttribute("src");
-          if (!href || !label) continue;
-          const target = resolveHref(
-            navPath.split("/").slice(0, -1).join("/"),
-            href,
-          );
-          const key = `${target.path}#${target.fragment}`;
-          if (!navigation.has(key)) navigation.set(key, clean(textOf(label)));
-        }
+        links = nodes(toc || doc, "a").map((link) => [
+          link.getAttribute("href"),
+          link,
+        ]);
+      } else
+        links = nodes(doc, "navpoint").map((point) => [
+          firstNode(point, "content")?.getAttribute("src"),
+          firstNode(point, "text"),
+        ]);
+    } catch {
+      continue;
+    }
+    for (const [href, label] of links) {
+      if (!href || !label) continue;
+      try {
+        const { path, fragment } = resolveHref(base, href);
+        const key = `${path}#${fragment}`;
+        // An EPUB 3 contents list replaces the older NCX one.
+        if (isNav || !navigation.has(key))
+          navigation.set(key, clean(textOf(label)));
+      } catch {
+        // For example a link to a website.
       }
-    }),
-  ).then(() => navigation);
+    }
+  }
+  return navigation;
 }
 
 function assetMime(path, declared) {
@@ -338,7 +379,7 @@ async function parseEpub(file, language, progress) {
     )
       continue;
     const resource = normalizeEntryPath(packageDir, manifestItem.href);
-    const doc = xml(await entryText(zip, resource));
+    const doc = xhtml(await entryText(zip, resource));
     const body = firstNode(doc, "body") || doc.documentElement;
     const bodyNav = navigation.get(`${resource}#`);
     const bodyTitle = bodyNav || clean(textOf(firstNode(doc, "title"))) || "";
@@ -350,51 +391,35 @@ async function parseEpub(file, language, progress) {
       role,
       sentences: [],
     };
-    let prose = [];
-    const flush = () => {
-      const text = clean(prose.join(" "));
-      if (text) current.sentences.push(text);
-      prose = [];
-      if (current.sentences.length) chapters.push(current);
-      current = {
-        title: "",
-        source: resource,
-        evidence: "spine",
-        role,
-        sentences: [],
-      };
-    };
     for (const block of collectBlocks(body)) {
       extractedChars += block.text.length;
       if (extractedChars > MAX_TEXT_CHARS)
         throw new ReaderError("epubTextLimit");
-      const anchor = anchorFor(block.node, body);
-      const label = anchor ? navigation.get(`${resource}#${anchor}`) : "";
-      const heading = /^h[1-4]$/u.test(block.name);
-      const blockRole = semanticRole(block.node) || role;
-      const hasSectionContent = Boolean(
-        prose.length || current.sentences.length,
+      const target = block.ids.find((id) =>
+        navigation.has(`${resource}#${id}`),
       );
-      if (!hasSectionContent && blockRole) current.role = blockRole;
-      if (
-        label ||
-        heading ||
-        (blockRole && hasSectionContent && blockRole !== current.role)
-      ) {
-        if (prose.length || current.sentences.length) flush();
+      const label = target ? navigation.get(`${resource}#${target}`) : "";
+      const anchor = target || block.ids[0];
+      const heading = HEADING.test(block.name);
+      const blockRole = semanticRole(block.node) || role;
+      const started = current.sentences.length > 0;
+      if (!started && blockRole) current.role = blockRole;
+      if (label || heading || (started && blockRole !== current.role)) {
+        if (started) chapters.push(current);
+        // Headings right under a contents entry keep that entry's title.
+        const named = !started && !label && current.evidence === "navigation";
         current = {
-          title: label || (heading ? block.text : ""),
+          title: named ? current.title : label || (heading ? block.text : ""),
           source: resource + (anchor ? `#${anchor}` : ""),
-          evidence: label ? "navigation" : heading ? "heading" : "spine",
+          evidence:
+            label || named ? "navigation" : heading ? "heading" : "spine",
           role: blockRole,
           sentences: [],
         };
-      } else {
-        prose.push(block.text);
       }
+      // Titles are kept as metadata instead of being read as prose.
+      if (!heading && block.text !== label) current.sentences.push(block.text);
     }
-    const lastText = clean(prose.join(" "));
-    if (lastText) current.sentences.push(lastText);
     if (current.sentences.length) chapters.push(current);
     index++;
     progress({ stage: "reading", current: index, total: spineItems.length });
@@ -407,9 +432,12 @@ async function parseEpub(file, language, progress) {
     language,
   );
   for (const chapter of chapters)
-    chapter.sentences = splitSentences(
-      chapter.sentences.join(" "),
-      languageDetection.language,
+    Object.assign(
+      chapter,
+      splitParagraphs(
+        joinBroken(chapter.sentences),
+        languageDetection.language,
+      ),
     );
 
   let cover = null;
@@ -445,36 +473,123 @@ async function parseEpub(file, language, progress) {
   };
 }
 
+/** The left edge of a second text column, or null for a single column. Both
+ * sides need several wide lines, so page numbers in a contents list and figures
+ * in a table do not count as columns. */
+function columnEdge(segments) {
+  const extent =
+      Math.max(...segments.map((s) => s.end)) -
+      Math.min(...segments.map((s) => s.x)),
+    wide = segments.filter((s) => s.end - s.x >= extent / 4);
+  let edge = null,
+    most = 4;
+  for (const x of new Set(wide.map((s) => Math.floor(s.x)))) {
+    const left = wide.filter((s) => s.end <= x).length,
+      right = wide.filter((s) => s.x >= x).length,
+      fewest = Math.min(left, right);
+    if (fewest > most && wide.length - left - right <= fewest) {
+      edge = x;
+      most = fewest;
+    }
+  }
+  return edge;
+}
+
+/** Reads each column from top to bottom. A line across both columns, such as a
+ * title, ends the columns above it. */
+function readingOrder(segments) {
+  const edge = columnEdge(segments);
+  if (edge === null) return segments;
+  const ordered = [];
+  let left = [],
+    right = [];
+  const flush = () => {
+    ordered.push(...readingOrder(left), ...readingOrder(right));
+    left = [];
+    right = [];
+  };
+  for (const segment of segments)
+    if (segment.end <= edge) left.push(segment);
+    else if (segment.x >= edge) right.push(segment);
+    else {
+      flush();
+      ordered.push(segment);
+    }
+  flush();
+  return ordered;
+}
+
+/** Separates sideways text, such as a stamp in the margin or a chart's axis
+ * label, from a page's horizontal text. A page set entirely sideways is kept. */
+function splitSideways(items) {
+  const text = items.filter((item) => item.str?.trim()),
+    sideways = text.filter(
+      ({ transform: m }) => m && Math.abs(m[1]) > Math.abs(m[0]),
+    );
+  return sideways.length * 2 > text.length
+    ? { upright: text, sideways: [] }
+    : { upright: text.filter((item) => !sideways.includes(item)), sideways };
+}
+
 function lineGroups(items) {
-  const lines = [];
+  const rows = [];
   const sorted = items
-    .filter((item) => item.str && item.str.trim())
     .map((item) => ({
       text: item.str,
       y: Number(item.transform?.[5] || 0),
       x: Number(item.transform?.[4] || 0),
+      width: Number(item.width || 0),
       height: Math.abs(Number(item.height || item.transform?.[3] || 0)),
-      hasEOL: Boolean(item.hasEOL),
     }))
     .sort((a, b) => b.y - a.y || a.x - b.x);
   for (const item of sorted) {
-    const last = lines.at(-1);
-    let line = last && Math.abs(last.y - item.y) < 3 ? last : null;
-    if (!line) {
-      line = { y: item.y, parts: [], height: 0 };
-      lines.push(line);
+    let row = rows.at(-1);
+    // Raised or lowered text, such as a note number, belongs to its line.
+    const reach = Math.max(3, 0.5 * Math.max(row?.height || 0, item.height));
+    if (!row || Math.abs(row.y - item.y) >= reach) {
+      row = { y: item.y, height: 0, parts: [] };
+      rows.push(row);
     }
-    line.parts.push(item.text);
-    line.height = Math.max(line.height, item.height);
+    if (item.height > row.height) {
+      row.height = item.height;
+      row.y = item.y;
+    }
+    row.parts.push(item);
+  }
+  // Pieces of a line are joined by the space between them on the page: a word
+  // set in two styles has none, and a column gap starts a new segment.
+  const segments = rows.flatMap((row) => {
+    const line = [];
+    for (const part of row.parts.sort((a, b) => a.x - b.x)) {
+      const last = line.at(-1),
+        gap = last?.width ? part.x - last.end : null;
+      if (!last || gap > row.height)
+        line.push({ ...part, row, end: part.x + part.width });
+      else {
+        last.text +=
+          gap === null || gap > part.height * 0.12
+            ? ` ${part.text}`
+            : part.text;
+        last.width = part.width;
+        last.end = Math.max(last.end, part.x + part.width);
+      }
+    }
+    return line;
+  });
+  const lines = [];
+  for (const { row, x, text } of readingOrder(segments)) {
+    const last = lines.at(-1);
+    if (last?.row === row) last.text += ` ${text}`;
+    else lines.push({ row, x, text });
   }
   return lines
-    .map((line) => ({
-      text: clean(line.parts.join(" ")),
-      y: line.y,
-      height: line.height,
+    .map(({ row, x, text }) => ({
+      text: clean(text),
+      x,
+      y: row.y,
+      height: row.height,
     }))
-    .filter((line) => line.text)
-    .sort((a, b) => b.y - a.y);
+    .filter((line) => line.text);
 }
 
 function normalizedMargin(line) {
@@ -482,6 +597,18 @@ function normalizedMargin(line) {
     .toLocaleLowerCase()
     .replace(/\d+/gu, "#")
     .replace(/\s+/gu, " ");
+}
+
+/** Whether a line starts a paragraph: after a finished sentence, it is indented
+ * or stands further below the line above it than lines usually do. */
+function startsParagraph(line, last, leading) {
+  if (!last || !/[.!?:…][\p{Pf}\p{Pe}"'\]]*$/u.test(last.text)) return false;
+  const gap = last.y - line.y,
+    indent = line.x - last.x;
+  return (
+    (leading > 0 && gap > leading * 1.3) ||
+    (gap > 0 && indent > line.height * 0.8 && indent < line.height * 5)
+  );
 }
 
 function headingCandidate(line, medianHeight) {
@@ -493,6 +620,12 @@ function headingCandidate(line, medianHeight) {
     )
   )
     return true;
+  // "3.1. Residual learning": numbered headings are often barely larger.
+  if (
+    /^\d{1,2}(?:\.\d{1,2})*\.?\s+\p{Lu}/u.test(text) &&
+    line.height >= medianHeight * 1.15
+  )
+    return medianHeight > 0;
   return (
     medianHeight > 0 &&
     line.height >= medianHeight * 1.45 &&
@@ -556,6 +689,9 @@ async function parsePdf(
               const canvas = new OffscreenCanvas(width, height);
               return { canvas, context: canvas.getContext("2d") };
             }
+            getNoAlphaContext(canvas) {
+              return canvas.getContext("2d", { alpha: false });
+            }
             reset(target, width, height) {
               target.canvas.width = width;
               target.canvas.height = height;
@@ -606,7 +742,8 @@ async function parsePdf(
     for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
       const page = await pdf.getPage(pageNumber);
       const content = await page.getTextContent();
-      let lines = lineGroups(content.items);
+      const { upright, sideways } = splitSideways(content.items);
+      let lines = lineGroups(upright);
       let scanned = !lines.some((l) => /\p{L}/u.test(l.text));
       if (scanned && page.getOperatorList && pdfjs.OPS) {
         const operations = await page.getOperatorList();
@@ -635,7 +772,10 @@ async function parsePdf(
       pageData.push({
         page: pageNumber,
         lines,
-        warnings: scanned ? ["ocr_inferred_text"] : [],
+        warnings: [
+          ...(scanned ? ["ocr_inferred_text"] : []),
+          ...sideways.map((item) => clean(item.str)),
+        ],
       });
       progress({ stage: "reading", current: pageNumber, total: pdf.numPages });
     }
@@ -733,6 +873,13 @@ async function parsePdf(
     const medianHeight = heights.length
       ? heights[Math.floor(heights.length / 2)]
       : 0;
+    const gaps = pageData
+      .flatMap(({ lines }) =>
+        lines.slice(1).map((line, i) => lines[i].y - line.y),
+      )
+      .filter((gap) => gap > 0)
+      .sort((a, b) => a - b);
+    const leading = gaps[Math.floor(gaps.length / 2)] || 0;
     const headings = new Map();
     if (!outlinePages.length) {
       for (const page of pageData) {
@@ -753,10 +900,11 @@ async function parsePdf(
       sentences: [],
       warnings: [],
     };
+    // Lines of the section being read, one list for each paragraph.
     let prose = [];
-    const flush = () => {
-      const text = clean(
-        prose.reduce(
+    const joinLines = (lines) =>
+      clean(
+        lines.reduce(
           (joined, line) =>
             /\p{L}-$/u.test(joined) && /^\p{Ll}/u.test(line)
               ? joined.slice(0, -1) + line
@@ -764,7 +912,8 @@ async function parsePdf(
           "",
         ),
       );
-      if (text) current.sentences.push(...splitSentences(text, language));
+    const flush = () => {
+      Object.assign(current, splitParagraphs(prose.map(joinLines), language));
       prose = [];
       if (current.sentences.length) chapters.push(current);
     };
@@ -781,6 +930,7 @@ async function parsePdf(
           warnings: [],
         };
       }
+      let last;
       for (const [lineIndex, line] of page.lines.entries()) {
         const heading = headings.get(`${page.page}:${lineIndex}`);
         if (
@@ -789,7 +939,7 @@ async function parsePdf(
         )
           continue;
         if (heading) {
-          if (prose.length || current.sentences.length) flush();
+          if (prose.length) flush();
           current = {
             title: heading,
             source: `page:${page.page}`,
@@ -799,8 +949,11 @@ async function parsePdf(
             warnings: [],
           };
         } else {
-          prose.push(line.text);
+          if (!prose.length || startsParagraph(line, last, leading))
+            prose.push([]);
+          prose.at(-1).push(line.text);
         }
+        last = line;
       }
       current.warnings.push(...page.warnings);
     }
@@ -827,6 +980,14 @@ async function parsePdf(
   }
 }
 
+/** Sections without a heading still need a name in the contents list. */
+function nameSections(book) {
+  const word = book.language === "es" ? "Sección" : "Section";
+  for (const [index, chapter] of book.chapters.entries())
+    chapter.title ||= `${word} ${index + 1}`;
+  return book;
+}
+
 export async function parseBookFile(
   file,
   language = "auto",
@@ -839,14 +1000,16 @@ export async function parseBookFile(
   const lang = language;
   progress({ stage: "reading", current: 0, total: 1 });
   if (/\.epub$/iu.test(file.name)) {
-    const book = await parseEpub(file, lang, progress);
+    const book = nameSections(await parseEpub(file, lang, progress));
     progress({ stage: "structuring", current: 0, total: 1 });
     return book;
   }
   const header = new Uint8Array(await file.slice(0, 5).arrayBuffer());
   if (new TextDecoder().decode(header) !== "%PDF-")
     throw new ReaderError("invalidBook");
-  const book = await parsePdf(file, lang, progress, pdfLoader, options);
+  const book = nameSections(
+    await parsePdf(file, lang, progress, pdfLoader, options),
+  );
   progress({ stage: "structuring", current: 0, total: 1 });
   return book;
 }

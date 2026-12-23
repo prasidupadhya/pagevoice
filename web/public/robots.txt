@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://pagevoice.tech/sitemap.xml
+Sitemap: https://www.pagevoice.tech/sitemap.xml

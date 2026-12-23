@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { fold, findMatches, highlightParts } from "./find";
+import { fold, findMatches, highlightParts, highlightWords } from "./find";
 
 const folded = (chapters) => chapters.map((c) => c.map(fold));
 
@@ -34,4 +34,18 @@ it("highlights every occurrence", () => {
     "lamp",
   ]);
   expect(parts.map((p) => p.text).join("")).toBe("lamp, Lamp and lamp");
+});
+
+it("highlights whole accented words for folded search terms", () => {
+  const marked = highlightWords("La canción del señor Cancionero.", [
+    "cancion",
+    "señor",
+  ]);
+  expect(marked.filter((p) => p.match).map((p) => p.text)).toEqual([
+    "canción",
+    "señor",
+  ]);
+  expect(marked.map((p) => p.text).join("")).toBe(
+    "La canción del señor Cancionero.",
+  );
 });

@@ -50,6 +50,16 @@ async function upload(page, path) {
     timeout: 90000,
   });
 }
+// The tools of a sentence appear once it is chosen.
+async function sentenceTool(page, name, sentence = 1) {
+  await page
+    .locator(".sentence-text")
+    .nth(sentence - 1)
+    .click();
+  await page
+    .getByRole("button", { name: `${name} · ${sentence}`, exact: true })
+    .click();
+}
 // A page loaded before its service worker activated is not controlled by it.
 // Reloading once under the worker is what a real user does before going offline.
 async function controlledByServiceWorker(page) {
@@ -118,6 +128,7 @@ export {
   fixture,
   cachedCDN,
   upload,
+  sentenceTool,
   books,
   stats,
   waitPrepared,

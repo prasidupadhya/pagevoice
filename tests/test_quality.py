@@ -11,6 +11,7 @@ from rag import analyze,search
  ('es','El Sr. García llegó a las 3.14. Después salió.',['El Sr. García llegó a las 3.14.','Después salió.']),
  ('es','«Primera frase. Segunda frase». Ella sonrió.',['«Primera frase.','Segunda frase».','Ella sonrió.']),
  ('en','“First sentence. Second sentence.” She smiled.',['“First sentence.','Second sentence.”','She smiled.']),
+ ('en','He said no. She left. See no. 5 for more.',['He said no.','She left.','See no. 5 for more.']),
  ('en','Dr. Reed paid $3.50. He left.',['Dr. Reed paid $3.50.','He left.']),
  ('es','La Dra. Ruiz llegó.otra frase empieza.',['La Dra. Ruiz llegó.','otra frase empieza.']),
  ('en','Visit https://example.com/help. Then email a@b.com.',['Visit https://example.com/help.','Then email a@b.com.']),
@@ -86,6 +87,8 @@ def test_list_markers_initials_and_quote_closures():
     assert sentences('1. The first choice. 2. The second choice.','en')==['1. The first choice.','2. The second choice.']
     assert sentences('The U.S. economy grew. Dr. Reed agreed.','en')==['The U.S. economy grew.','Dr. Reed agreed.']
     assert sentences("'Hello.' She smiled.",'en')==["'Hello.'",'She smiled.']
+    assert sentences('“Why?” asked the boy. She smiled.','en')==['“Why?” asked the boy.','She smiled.']
+    assert sentences('He said no. She left.','en')==['He said no.','She left.']
 
 
 def test_review_api_keeps_sentence_audio_and_updates_metadata(tmp_path,monkeypatch):

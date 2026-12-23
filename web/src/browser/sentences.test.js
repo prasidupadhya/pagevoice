@@ -48,7 +48,22 @@ describe("English and Spanish sentence boundaries", () => {
       "The U.S. economy grew. Dr. Reed agreed.",
       ["The U.S. economy grew.", "Dr. Reed agreed."],
     ],
+    [
+      "en",
+      "He said no. She left. See no. 5 for more.",
+      ["He said no.", "She left.", "See no. 5 for more."],
+    ],
     ["en", "'Hello.' She smiled.", ["'Hello.'", "She smiled."]],
+    [
+      "en",
+      "“Why can’t you?” asked his mother. “I can!” he said. “Good.” He left.",
+      [
+        "“Why can’t you?” asked his mother.",
+        "“I can!” he said.",
+        "“Good.”",
+        "He left.",
+      ],
+    ],
   ])(
     "splits %s text without damaging punctuation",
     (language, text, expected) => {

@@ -6,20 +6,20 @@
       name="viewport"
       content="width=device-width, initial-scale=1, viewport-fit=cover"
     />
-    <title>PageVoice | Read and listen to your documents</title>
+    <title>PageVoice: read your books, or have them read to you</title>
     <meta
       name="description"
-      content="PageVoice is an open-source reading app for PDFs and EPUBs. Read in your browser, search every document, and listen with a voice that runs on your device. No account is needed."
+      content="PageVoice opens PDFs and EPUBs in your browser and reads them aloud with a voice that runs on your own device. Free, open source, no account."
     />
-    <link rel="canonical" href="https://pagevoice.tech/" />
+    <link rel="canonical" href="https://www.pagevoice.tech/" />
     <meta
       name="theme-color"
-      content="#eee5d4"
+      content="#fdfdfb"
       media="(prefers-color-scheme: light)"
     />
     <meta
       name="theme-color"
-      content="#151f25"
+      content="#141518"
       media="(prefers-color-scheme: dark)"
     />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
@@ -27,38 +27,44 @@
 
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="PageVoice" />
-    <meta property="og:url" content="https://pagevoice.tech/" />
+    <meta property="og:url" content="https://www.pagevoice.tech/" />
     <meta
       property="og:title"
-      content="PageVoice | Read and listen to your documents"
+      content="PageVoice: read your books, or have them read to you"
     />
     <meta
       property="og:description"
-      content="An open-source app for reading and listening to PDFs and EPUBs in your browser, with search across each document."
+      content="PageVoice opens PDFs and EPUBs in your browser and reads them aloud with a voice that runs on your own device. Free, open source, no account."
     />
-    <meta property="og:image" content="https://pagevoice.tech/og-image.png" />
+    <meta
+      property="og:image"
+      content="https://www.pagevoice.tech/og-image.png"
+    />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta
       property="og:image:alt"
-      content="The PageVoice reader showing a chapter with the contents list and audio player."
+      content="PageVoice: Read it, or have it read to you. A passage of The Happy Prince with the spoken sentence marked in yellow."
     />
     <meta name="twitter:card" content="summary_large_image" />
     <meta
       name="twitter:title"
-      content="PageVoice | Read and listen to your documents"
+      content="PageVoice: read your books, or have them read to you"
     />
     <meta
       name="twitter:description"
-      content="An open-source app for reading and listening to PDFs and EPUBs in your browser, with search across each document."
+      content="PageVoice opens PDFs and EPUBs in your browser and reads them aloud with a voice that runs on your own device. Free, open source, no account."
     />
-    <meta name="twitter:image" content="https://pagevoice.tech/og-image.png" />
+    <meta
+      name="twitter:image"
+      content="https://www.pagevoice.tech/og-image.png"
+    />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
         "@type": "WebApplication",
         "name": "PageVoice",
-        "url": "https://pagevoice.tech/",
+        "url": "https://www.pagevoice.tech/",
         "description": "An open-source app for reading and listening to PDFs and EPUBs.",
         "applicationCategory": "EducationalApplication",
         "operatingSystem": "Any modern web browser",
@@ -70,367 +76,220 @@
   <body class="landing">
     <a class="skip-link" href="#main">Skip to content</a>
     <header class="site-header">
-      <a class="brand" href="/" aria-label="PageVoice home">
-        <img src="/favicon.svg" alt="" width="28" height="28" />
-        <span>PageVoice</span>
-      </a>
-      <nav aria-label="Main">
-        <button
-          class="menu-button"
-          type="button"
-          aria-expanded="false"
-          aria-controls="site-menu"
-        >
-          Menu
-        </button>
-        <ul id="site-menu" class="site-menu">
-          <li><a href="#features">Features</a></li>
-          <li><a href="#privacy">Privacy</a></li>
-          <li><a href="#formats">Formats</a></li>
-          <li>
-            <a
-              href="https://github.com/prasidupadhya/pagevoice"
-              rel="noreferrer"
-              >GitHub</a
-            >
-          </li>
-        </ul>
-      </nav>
-      <a class="button primary" href="/app/" data-open-app>Open PageVoice</a>
+      <a class="brand" href="/">PageVoice</a>
+      <a href="https://github.com/prasidupadhya/pagevoice" rel="noreferrer"
+        >GitHub</a
+      >
+      <a class="button" href="/app/" data-open-app>Open PageVoice</a>
     </header>
 
     <main id="main">
-      <section class="hero" aria-labelledby="hero-title">
-        <div class="hero-text">
-          <p class="annotation hero-kicker">for PDFs and EPUBs</p>
-          <h1 id="hero-title">read and listen to your documents.</h1>
-          <p class="lede">
-            PageVoice is an open-source reading app. Import a PDF or EPUB, read
-            it, and listen with a voice that runs on
-            <span class="pen-underline">your&nbsp;device</span>. Your files are
-            processed in your browser, and no account is needed.
-          </p>
-          <div class="hero-actions">
-            <a class="button primary large" href="/app/" data-open-app
-              >Open PageVoice</a
-            >
-            <a
-              class="button large"
-              href="https://github.com/prasidupadhya/pagevoice"
-              rel="noreferrer"
-              >View the source</a
-            >
-          </div>
-          <p class="status-line">
-            <span class="status-pill">Open beta</span>
-            <span
-              >Automated tests pass in Chromium. Firefox passes most of them.
-              Safari support is partial.</span
-            >
-          </p>
-        </div>
-        <figure class="hero-shot">
-          <p class="annotation shot-caption" aria-hidden="true">
-            the sentence being read
-          </p>
-          <svg class="hand-arrow" viewBox="0 0 120 80" aria-hidden="true">
-            <path
-              d="M6 10c30-6 62 2 78 22s16 30 14 38"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2.5"
-              stroke-linecap="round"
-            />
-            <path
-              d="M88 58l10 14 9-15"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2.5"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            />
-          </svg>
-          <div class="shot-frame">
-            <picture>
-              <source
-                media="(max-width: 600px)"
-                srcset="/screenshots/reader-mobile.jpg"
-                width="780"
-                height="1688"
-              />
-              <img
-                src="/screenshots/reader-desktop.jpg"
-                width="1600"
-                height="1000"
-                alt="The PageVoice reader with The Happy Prince by Oscar Wilde open. The contents list is on the left, the chapter text is in the middle with the sentence being read highlighted, and the audio player is on the right."
-              />
-            </picture>
-          </div>
-          <div class="name-label" aria-hidden="true">
-            <span><small>title</small>The Happy Prince</span>
-            <span><small>format</small>EPUB</span>
-            <span><small>voice</small>Kokoro, on-device</span>
-          </div>
-          <img
-            class="sticker st-a"
-            src="/stickers/headphones.svg"
-            alt=""
-            width="96"
-            height="96"
-          />
-          <img
-            class="sticker st-b"
-            src="/stickers/sparkle.svg"
-            alt=""
-            width="64"
-            height="64"
-          />
-          <img
-            class="sticker st-c"
-            src="/stickers/bolt.svg"
-            alt=""
-            width="72"
-            height="72"
-          />
-        </figure>
-      </section>
-
-      <section id="features" class="features" aria-labelledby="features-title">
-        <h2 id="features-title" class="sr-only">What PageVoice does</h2>
-        <article>
-          <img
-            class="feature-sticker"
-            src="/stickers/book.svg"
-            alt=""
-            width="64"
-            height="64"
-          />
-          <h3>reading</h3>
-          <p>Adjust the theme, text size, and line width to suit you.</p>
-          <ul>
-            <li>Three themes, and adjustable text size and line width</li>
-            <li>Contents list, section navigation and bookmarks</li>
-            <li>Find in book ignores accents and highlights every match</li>
-            <li>Focus mode hides everything except the text</li>
-            <li>Remembers your place in each document</li>
-          </ul>
-        </article>
-        <article>
-          <img
-            class="feature-sticker"
-            src="/stickers/headphones.svg"
-            alt=""
-            width="64"
-            height="64"
-          />
-          <h3>listening</h3>
+      <section class="hero">
+        <h1>Read it, or have it read to you.</h1>
+        <div class="hero-side">
           <p>
-            Voices run on your device. They are fetched once, the first time you
-            listen, and then work offline.
+            PageVoice opens PDFs and EPUBs in your browser and reads them aloud
+            with a voice that runs on your own device. It is free, open source,
+            and needs no account.
           </p>
-          <ul>
-            <li>Kokoro and Piper voices, female and male, in English and Spanish</li>
-            <li>The sentence being spoken is highlighted and kept in view</li>
-            <li>Speed from 0.5× to 2×, a sleep timer, and media keys</li>
-            <li>Start listening from any sentence. Audio is prepared ahead.</li>
-          </ul>
-        </article>
-        <article>
-          <img
-            class="feature-sticker"
-            src="/stickers/magnifier.svg"
-            alt=""
-            width="64"
-            height="64"
-          />
-          <h3>search and structure</h3>
-          <p>Find text in a book, and see how it is divided into sections.</p>
-          <ul>
-            <li>
-              Keyword search across the whole book, with section citations
-            </li>
-            <li>
-              Detected sections and front matter you can review and correct
-            </li>
-            <li>
-              Results are passages from the book. PageVoice does not generate
-              summaries or answers.
-            </li>
-          </ul>
-        </article>
-        <p class="roadmap-note">
-          <strong>Planned, not yet built.</strong> AI-assisted analysis built on
-          Claude: source-grounded questions, explanations, and better text
-          preparation for narration. Search today finds passages. It does not
-          answer questions. See the
-          <a
-            href="https://github.com/prasidupadhya/pagevoice/blob/main/docs/roadmap.md"
-            rel="noreferrer"
-            >roadmap</a
-          >.
+          <a class="button primary" href="/app/" data-open-app
+            >Open PageVoice</a
+          >
+        </div>
+      </section>
+
+      <section class="sample" aria-label="Voice sample">
+        <blockquote lang="en" data-src="/samples/en.m4a">
+          <span class="lit" data-at="0"
+            >High above the city, on a tall column, stood the statue of the
+            Happy Prince.</span
+          >
+          <span data-at="5.6"
+            >He was gilded all over with thin leaves of fine gold, for eyes he
+            had two bright sapphires, and a large red ruby glowed on his
+            sword-hilt.</span
+          >
+          <span data-at="14.55">He was very much admired indeed.</span>
+        </blockquote>
+        <blockquote lang="es" data-src="/samples/es.m4a" hidden>
+          <span class="lit" data-at="0"
+            >En un lugar de la Mancha, de cuyo nombre no quiero acordarme, no ha
+            mucho tiempo que vivía un hidalgo de los de lanza en astillero,
+            adarga antigua, rocín flaco y galgo corredor.</span
+          >
+          <span data-at="9.98"
+            >Frisaba la edad de nuestro hidalgo con los cincuenta años.</span
+          >
+          <span data-at="13.72"
+            >Era de complexión recia, seco de carnes, enjuto de rostro, gran
+            madrugador y amigo de la caza.</span
+          >
+        </blockquote>
+        <div class="sample-bar">
+          <button
+            class="play-button"
+            type="button"
+            aria-label="Play the sample"
+          >
+            <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">
+              <path class="icon-play" d="M7 4v16l13-8z" />
+              <path class="icon-pause" d="M6 4h4v16H6zM14 4h4v16h-4z" />
+            </svg>
+          </button>
+          <p>
+            <strong data-lang="en">Hadley reads Oscar Wilde</strong>
+            <strong data-lang="es" hidden
+              >Dora reads Miguel de Cervantes</strong
+            >
+            <span
+              >Recorded in PageVoice, in a browser. This is the voice you
+              get.</span
+            >
+          </p>
+          <div
+            class="sample-languages"
+            role="group"
+            aria-label="Sample language"
+          >
+            <button type="button" data-choose="en" aria-pressed="true">
+              English
+            </button>
+            <button type="button" data-choose="es" aria-pressed="false">
+              Español
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <section class="follow">
+        <h2>The page follows the voice.</h2>
+        <p>
+          Each sentence is marked as it is spoken, and the page turns by itself.
+          Choose any sentence to listen from there.
         </p>
+        <picture>
+          <source
+            media="(max-width: 600px) and (prefers-color-scheme: dark)"
+            srcset="/screenshots/reader-mobile-dark.jpg"
+            width="780"
+            height="1688"
+          />
+          <source
+            media="(max-width: 600px)"
+            srcset="/screenshots/reader-mobile.jpg"
+            width="780"
+            height="1688"
+          />
+          <source
+            media="(prefers-color-scheme: dark)"
+            srcset="/screenshots/reader-desktop-dark.jpg"
+            width="1600"
+            height="1000"
+          />
+          <img
+            src="/screenshots/reader-desktop.jpg"
+            width="1600"
+            height="1000"
+            loading="lazy"
+            alt="PageVoice reading The Happy Prince. The contents are on the left, the sentence being read is marked in yellow, and the player runs along the bottom."
+          />
+        </picture>
+        <dl>
+          <div>
+            <dt>The whole book is one line</dt>
+            <dd>
+              The bar above the player shows every section, where you are, and
+              how much audio is ready. Drag it to move through the book.
+            </dd>
+          </div>
+          <div>
+            <dt>Twelve voices</dt>
+            <dd>
+              Nine in English, American and British, and three in Spanish. Give
+              a character a voice of their own.
+            </dd>
+          </div>
+          <div>
+            <dt>Set for your eyes</dt>
+            <dd>
+              Three themes, seven text sizes, and a choice of typeface. One is
+              Atkinson Hyperlegible, drawn for readers with low vision. Every
+              control works from the keyboard.
+            </dd>
+          </div>
+        </dl>
       </section>
 
-      <section class="split" aria-labelledby="a11y-title">
+      <section class="private" id="privacy">
+        <h2>Your books never leave your device.</h2>
         <div>
-          <h2 id="a11y-title">accessibility is the point</h2>
-          <p>Read with your eyes, your ears, or both.</p>
-          <ul class="checks">
-            <li>Every control works from the keyboard, with visible focus</li>
-            <li>
-              Keyboard shortcuts for play, find, sentence navigation, and focus
-              mode
-            </li>
-            <li>
-              Labeled controls and live status messages for screen readers
-            </li>
-            <li>
-              Text up to 32&nbsp;px. Three themes. Reduced motion is respected.
-            </li>
-            <li>
-              The spoken sentence is marked by a bar and an icon, not by color
-              alone
-            </li>
-          </ul>
-        </div>
-        <div id="privacy">
-          <h2>local processing, stated plainly</h2>
-          <dl class="facts">
-            <div>
-              <dt>Where documents are processed</dt>
-              <dd>
-                Parsing, OCR, speech, and search run in Web Workers inside your
-                browser. PageVoice has no accounts and no server that receives
-                your files.
-              </dd>
-            </div>
-            <div>
-              <dt>Where they are stored</dt>
-              <dd>
-                In this browser's storage on this device. Clearing site data
-                removes them; library backups are a ZIP file you keep.
-              </dd>
-            </div>
-            <div>
-              <dt>What uses the network</dt>
-              <dd>
-                Loading the app, fetching the voice from Hugging Face the first
-                time you listen, and fetching text recognition data from
-                jsDelivr the first time you import a scanned PDF. These are fixed
-                files checked against pinned hashes; the requests contain no
-                document text. The app blocks connections to any other server.
-                No analytics.
-              </dd>
-            </div>
-            <div>
-              <dt>Narration</dt>
-              <dd>
-                Speech is generated in your browser. No sentence of your books
-                is sent anywhere, and the audio is kept in this browser only.
-              </dd>
-            </div>
-          </dl>
+          <p>
+            There is no server to send them to. Reading, search, text
+            recognition and speech all run inside your browser, and your library
+            is stored there too. There are no analytics.
+          </p>
+          <p>
+            The network is used to load the app and to fetch two things once: a
+            voice, the first time you listen (about 72&nbsp;MB for English, 111
+            to 127&nbsp;MB for Spanish), and text recognition, the first time
+            you open a scanned PDF (25&nbsp;MB). After that, PageVoice works
+            offline.
+          </p>
         </div>
       </section>
 
-      <section id="formats" class="formats" aria-labelledby="formats-title">
-        <h2 id="formats-title">supported formats</h2>
+      <section class="formats" id="formats">
+        <h2>What it opens</h2>
         <table>
-          <caption class="sr-only">
-            Formats PageVoice can open
-          </caption>
-          <thead>
-            <tr>
-              <th scope="col">Format</th>
-              <th scope="col">What you get</th>
-            </tr>
-          </thead>
           <tbody>
             <tr>
-              <th scope="row">EPUB 2 and 3</th>
+              <th scope="row">EPUB</th>
               <td>
-                Chapters, title, author and cover. DRM-protected books cannot be
+                Chapters, title, author and cover. Books with DRM cannot be
                 opened.
               </td>
             </tr>
             <tr>
-              <th scope="row">PDF with text</th>
+              <th scope="row">PDF</th>
               <td>
-                Sections come from bookmarks and headings. Repeated headers,
-                footers, and page numbers are removed.
+                Sections come from its bookmarks and headings. Page numbers and
+                repeated headers are left out, so they are never read aloud.
               </td>
             </tr>
             <tr>
               <th scope="row">Scanned PDF</th>
-              <td>
-                Readable. English + Spanish text recognition (25&nbsp;MB) is
-                fetched automatically the first time.
-              </td>
+              <td>English and Spanish text is recognized on your device.</td>
             </tr>
           </tbody>
         </table>
-        <p class="fine-print">
-          Files up to 100&nbsp;MB. PageVoice detects each document's language
-          automatically. Narration is available in English and Spanish. The
-          browser needs WebAssembly and IndexedDB.
+        <p>
+          Files can be up to 100&nbsp;MB. Books in other languages can be read,
+          but not listened to.
         </p>
       </section>
 
-      <section class="start" aria-labelledby="start-title">
-        <h2 id="start-title">getting started</h2>
-        <ol>
-          <li>
-            <h3>open PageVoice</h3>
-            <p>It runs in the browser. You can also install it as an app.</p>
-          </li>
-          <li>
-            <h3>add a PDF or EPUB</h3>
-            <p>
-              Choose a file or drop it on the page. You can read right away.
-            </p>
-          </li>
-          <li>
-            <h3>listen</h3>
-            <p>
-              Press play. The voice (about 120&nbsp;MB for English,
-              100&ndash;140&nbsp;MB for Spanish) is fetched once; after that, listening works
-              offline.
-            </p>
-          </li>
-        </ol>
-        <a class="button primary large" href="/app/" data-open-app
-          >Open PageVoice</a
-        >
+      <section class="start">
+        <h2>Start with a book you already have.</h2>
+        <a class="button primary" href="/app/" data-open-app>Open PageVoice</a>
       </section>
     </main>
 
     <footer class="site-footer">
-      <div class="band-inner">
-        <p class="band-title">PageVoice</p>
-        <p>Open beta. PageVoice is open source under the MIT license.</p>
-        <p>
-          Contact
-          <a href="mailto:support@pagevoice.tech">support@pagevoice.tech</a>
-        </p>
-        <ul>
-          <li><a href="/app/">Open the app</a></li>
-          <li>
-            <a
-              href="https://github.com/prasidupadhya/pagevoice"
-              rel="noreferrer"
-              >Source on GitHub</a
-            >
-          </li>
-          <li>
-            <a
-              href="https://github.com/prasidupadhya/pagevoice/blob/main/docs/roadmap.md"
-              rel="noreferrer"
-              >Roadmap</a
-            >
-          </li>
-          <li><a href="/licenses/credits.html">Credits &amp; licenses</a></li>
-        </ul>
-      </div>
+      <p>
+        PageVoice is in open beta, under the MIT license.
+        <a href="mailto:support@pagevoice.tech">support@pagevoice.tech</a>
+      </p>
+      <nav aria-label="Footer">
+        <a href="https://github.com/prasidupadhya/pagevoice" rel="noreferrer"
+          >Source code</a
+        >
+        <a
+          href="https://github.com/prasidupadhya/pagevoice/blob/main/docs/roadmap.md"
+          rel="noreferrer"
+          >Roadmap</a
+        >
+        <a href="/licenses/credits.html">Credits and licenses</a>
+      </nav>
     </footer>
     <script type="module" src="/src/landing.js"></script>
   </body>

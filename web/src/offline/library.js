@@ -1,6 +1,9 @@
-import { NARRATION, defaultVoice } from "./engines";
+import { NARRATION, currentVoice, defaultVoice } from "./engines";
 // JSZip is only needed for backups, so it stays out of the startup bundle.
 const loadZip = async () => (await import("jszip")).default;
+
+const BACKUP_LIMIT = 512 * 1024 * 1024;
+const BACKUP_ENTRIES = 50000;
 
 const request = (value) =>
   new Promise((resolve, reject) => {
@@ -21,8 +24,25 @@ export const defaultSettings = (language) => ({
   cast: {},
   buffer: 5,
 });
-// Audio and voices from an earlier narration service cannot be reused.
-const needsNarrationReset = (book) => book.settings?.engine !== NARRATION;
+/** Settings this version can narrate with, or undefined when the saved ones
+ * already are. Prepared audio in a replaced voice has to be read again. */
+export function migratedSettings({ settings, language }) {
+  if (settings?.engine !== NARRATION) return defaultSettings(language);
+  const next = {
+    ...settings,
+    voice: currentVoice(settings.voice),
+    cast: Object.fromEntries(
+      Object.entries(settings.cast || {}).map(([name, id]) => [
+        name,
+        currentVoice(id),
+      ]),
+    ),
+  };
+  const changed =
+    next.voice !== settings.voice ||
+    Object.entries(next.cast).some(([name, id]) => id !== settings.cast[name]);
+  return changed ? next : undefined;
+}
 // A file that is already gone is the outcome we want, so it is not an error.
 export async function removeIfPresent(dir, name) {
   if (!dir || !name) return;
@@ -259,15 +279,14 @@ export class LibraryStore {
         await this.purge(book.id);
       else if (book.deletedAt) this.schedulePurge(book);
     }
-    for (const book of this.books.values())
-      if (!book.deletedAt && needsNarrationReset(book)) {
+    for (const book of this.books.values()) {
+      const settings = !book.deletedAt && migratedSettings(book);
+      if (settings) {
         for (const a of Object.values(book.prepared || {}))
           await this.deleteAudio(a.key);
-        await this.update(book.id, {
-          settings: defaultSettings(book.language),
-          prepared: {},
-        });
+        await this.update(book.id, { settings, prepared: {} });
       }
+    }
     if (globalThis.BroadcastChannel) {
       this.channel = new BroadcastChannel(this.name);
       this.channel.onmessage = async ({ data }) => {
@@ -707,11 +726,29 @@ export class LibraryStore {
     this.channel?.close();
     for (const timer of this.deletions.values()) clearTimeout(timer);
   }
-  async backup(onProgress = () => {}) {
+  /** Packs the library into a ZIP that importBackup accepts. Audio is large and
+   * can be generated again, so it goes in last and is left out when it does not
+   * fit, as are the original files; then `complete` is false. */
+  async backup({ limit = BACKUP_LIMIT } = {}) {
     const JSZip = await loadZip();
     const zip = new JSZip();
     const books = [];
-    for (const [index, listed] of this.list().entries()) {
+    let size = 0,
+      entries = 0,
+      complete = true;
+    const add = async (path, blob) => {
+      if (!blob) return;
+      // Each entry also costs its name, twice, and about 100 bytes of headers.
+      const cost = blob.size + 2 * path.length + 100;
+      if (size + cost > limit || entries >= BACKUP_ENTRIES) {
+        complete = false;
+        return;
+      }
+      size += cost;
+      entries++;
+      zip.file(path, await blob.arrayBuffer(), { createFolders: false });
+    };
+    for (const listed of this.list()) {
       const book = await this.load(listed.id);
       const data = {
         ...book,
@@ -719,37 +756,44 @@ export class LibraryStore {
         sourceFile: undefined,
         outline: undefined,
       };
-      if (book.coverBlob)
-        zip.file(`covers/${book.id}`, await book.coverBlob.arrayBuffer());
-      if (book.sourceFile)
-        zip.file(`sources/${book.id}`, await book.sourceFile.arrayBuffer());
-      for (const a of Object.values(book.prepared)) {
-        const blob = await this.getAudio(a.key);
-        if (blob) zip.file(`audio/${a.key}.wav`, await blob.arrayBuffer());
-      }
       books.push(data);
-      onProgress((index + 1) / this.list().length);
     }
-    zip.file("library.json", JSON.stringify({ version: 1, books }));
-    return zip.generateAsync({ type: "blob", compression: "STORE" });
+    await add(
+      "library.json",
+      new Blob([JSON.stringify({ version: 1, books })]),
+    );
+    if (!complete) throw new Error("backupLimit");
+    for (const b of books)
+      await add(`covers/${b.id}`, this.get(b.id)?.coverBlob);
+    for (const b of books)
+      await add(`sources/${b.id}`, this.get(b.id)?.sourceFile);
+    for (const b of books)
+      for (const { key } of Object.values(b.prepared))
+        if (complete) await add(`audio/${key}.wav`, await this.getAudio(key));
+    return {
+      blob: await zip.generateAsync({ type: "blob", compression: "STORE" }),
+      complete,
+    };
   }
   async importBackup(file) {
-    if (file.size > 512 * 1024 * 1024) throw new Error("backupLimit");
+    if (file.size > BACKUP_LIMIT) throw new Error("backupLimit");
     const JSZip = await loadZip();
-    const zip = await JSZip.loadAsync(await file.arrayBuffer());
+    const invalid = () => {
+      throw new Error("invalidBackup");
+    };
+    const zip = await JSZip.loadAsync(await file.arrayBuffer()).catch(invalid);
     const entries = Object.values(zip.files);
     if (
-      entries.length > 50000 ||
+      entries.length > BACKUP_ENTRIES ||
       entries.reduce((s, f) => s + (f._data?.uncompressedSize || 0), 0) >
-        512 * 1024 * 1024
+        BACKUP_LIMIT
     )
       throw new Error("backupLimit");
     const manifest = zip.file("library.json");
-    if (!manifest || manifest._data?.uncompressedSize > 30_000_000)
-      throw new Error("invalidBackup");
-    const data = JSON.parse(await manifest.async("string"));
+    if (!manifest) invalid();
+    const data = await manifest.async("string").then(JSON.parse).catch(invalid);
     if (
-      data.version !== 1 ||
+      data?.version !== 1 ||
       !Array.isArray(data.books) ||
       data.books.length > 1000
     )
@@ -757,14 +801,18 @@ export class LibraryStore {
     // Validate everything before mutation; imports get new IDs and cannot replace existing books.
     for (const b of data.books)
       if (
-        !/^[\w-]{1,80}$/u.test(b.id) ||
+        !/^[\w-]{1,80}$/u.test(b?.id) ||
         !["en", "es"].includes(b.language) ||
         !Array.isArray(b.chapters) ||
+        !b.chapters.length ||
         !b.chapters.every(
           (c) =>
             typeof c.title === "string" &&
             Array.isArray(c.sentences) &&
-            c.sentences.every((s) => typeof s === "string"),
+            c.sentences.every((s) => typeof s === "string") &&
+            (!c.paragraphs ||
+              (Array.isArray(c.paragraphs) &&
+                c.paragraphs.every(Number.isInteger))),
         )
       )
         throw new Error("invalidBackup");
@@ -774,15 +822,15 @@ export class LibraryStore {
         const oldId = b.id;
         const id = crypto.randomUUID();
         // Audio from an earlier narration service is left out and regenerated.
-        const compatible = !needsNarrationReset(b),
-          prepared = compatible ? b.prepared || {} : {};
+        const settings = migratedSettings(b),
+          prepared = settings ? {} : b.prepared || {};
         const book = await this.add(
           {
             ...b,
             id,
             deletedAt: null,
             prepared: {},
-            settings: compatible ? b.settings : defaultSettings(b.language),
+            settings: settings || b.settings,
             coverBlob: await zip.file(`covers/${oldId}`)?.async("blob"),
             sourceFile: await zip.file(`sources/${oldId}`)?.async("blob"),
           },

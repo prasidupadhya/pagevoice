@@ -4,6 +4,7 @@ import {
   cachedCDN,
   controlledByServiceWorker,
   fixture,
+  sentenceTool,
   upload,
   books,
   stats,
@@ -27,14 +28,11 @@ test("narration runs in the browser: the voice is fetched once, nothing is uploa
   await upload(page, fixture("sample-epub3.epub"));
   const [book] = await books(page);
   const sentences = book.chapters.flatMap((c) => c.sentences);
-  expect(book.settings).toMatchObject({ engine: "local", voice: "af_heart" });
+  expect(book.settings).toMatchObject({ engine: "local", voice: "hadley" });
   await page.getByRole("button", { name: `Open book · ${book.title}` }).click();
   // Audio is no longer exported, so there is no export tab.
   await expect(page.getByRole("tab", { name: "Export audio" })).toHaveCount(0);
-  await page
-    .getByRole("button", { name: "Listen from here · 1", exact: true })
-    .first()
-    .click();
+  await sentenceTool(page, "Listen from here");
   await expect(page.locator(".sentence.speaking")).toHaveCount(1, {
     timeout: 180000,
   });
@@ -47,8 +45,11 @@ test("narration runs in the browser: the voice is fetched once, nothing is uploa
     const url = new URL(r.url());
     if (url.protocol === "blob:" || url.protocol === "data:") continue;
     expect(r.method()).toBe("GET");
+    // Large files are redirected to the host's own download servers.
+    let first = r;
+    while (first.redirectedFrom()) first = first.redirectedFrom();
     if (url.origin !== new URL(page.url()).origin)
-      expect(pinned.has(r.url())).toBe(true);
+      expect(pinned.has(first.url())).toBe(true);
   }
   // Prepared audio survives a reload, so narration does not start over.
   await page.reload();
@@ -59,10 +60,7 @@ test("narration runs in the browser: the voice is fetched once, nothing is uploa
   // Once fetched, the voice works offline: a new sentence can be narrated.
   await controlledByServiceWorker(page);
   await page.getByRole("button", { name: `Open book · ${book.title}` }).click();
-  await page
-    .getByRole("button", { name: "Edit sentence · 1", exact: true })
-    .first()
-    .click();
+  await sentenceTool(page, "Edit sentence");
   await context.setOffline(true);
   await page
     .getByLabel("Sentence text")
@@ -88,22 +86,18 @@ test("the voice tab offers only voices in the book's language", async ({
   await page.goto("/app/");
   await upload(page, fixture("sample-es.epub"));
   const [book] = await books(page);
-  expect(book.settings.voice).toBe("davefx");
+  expect(book.settings.voice).toBe("ef_dora");
   await page.getByRole("button", { name: `Open book · ${book.title}` }).click();
   await page.getByRole("tab", { name: "Voice & cast", exact: true }).click();
-  const options = await page
-    .getByRole("combobox", { name: "Narration voice", exact: true })
-    .locator("option")
-    .allTextContents();
-  expect(options.length).toBe(5);
-  expect(options.every((o) => /Spanish|español/u.test(o))).toBe(true);
-  expect(options.filter((o) => o.endsWith("Female"))).toEqual([
-    "Dora · European Spanish · Female",
-    "Sharvard · European Spanish · Female",
-  ]);
+  const voices = page.locator(".voices li");
+  await expect(voices).toHaveCount(3);
+  await expect(voices).toContainText(["Dora", "Alex", "Sharvard"]);
+  for (const text of await voices.allTextContents())
+    expect(text).toContain("European Spanish");
+  await expect(page.getByRole("radio", { name: /^Dora/ })).toBeChecked();
 });
 
-test("a Spanish book is narrated by Dora, a female Kokoro voice", async ({
+test("a Spanish book is narrated by Dora, its default Kokoro voice", async ({
   page,
 }) => {
   await cachedCDN(page);
@@ -116,15 +110,7 @@ test("a Spanish book is narrated by Dora, a female Kokoro voice", async ({
   const [book] = await books(page);
   const sentences = book.chapters.flatMap((c) => c.sentences);
   await page.getByRole("button", { name: `Open book · ${book.title}` }).click();
-  await page.getByRole("tab", { name: "Voice & cast", exact: true }).click();
-  await page
-    .getByRole("combobox", { name: "Narration voice", exact: true })
-    .selectOption("ef_dora");
-  await page.getByRole("tab", { name: "Read", exact: true }).click();
-  await page
-    .getByRole("button", { name: "Listen from here · 1", exact: true })
-    .first()
-    .click();
+  await sentenceTool(page, "Listen from here");
   await waitPrepared(page, sentences.length);
   const records = await stats(page);
   // Each sentence is real speech: roughly 0.2–1.5 s per word.

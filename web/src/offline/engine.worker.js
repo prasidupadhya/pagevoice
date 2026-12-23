@@ -4,9 +4,13 @@ import { voiceById } from "./engines";
 import { isWasmAbort } from "./wasm";
 // Only cached, hash-checked voice files can be read here; nothing is uploaded.
 guardInferenceFetch();
-// One adapter per engine, kept loaded: a book can cast a Kokoro voice next to
-// a Piper voice, and reloading a model for each sentence would take seconds.
+// One adapter per engine, kept loaded: reloading a model for each sentence would take seconds.
 const adapters = new Map();
+const ENGINES = {
+  phonon: () => import("./tts/phonon"),
+  kokoro: () => import("./tts/kokoro"),
+  piper: () => import("./tts/piper"),
+};
 let pending = Promise.resolve();
 self.onmessage = (event) => {
   pending = pending.then(() => synthesize(event.data));
@@ -15,7 +19,7 @@ function adapterFor(name) {
   if (!adapters.has(name))
     adapters.set(
       name,
-      (name === "kokoro" ? import("./tts/kokoro") : import("./tts/piper"))
+      ENGINES[name]()
         .then((module) => module.createAdapter())
         .catch((error) => {
           adapters.delete(name);
@@ -46,7 +50,7 @@ async function synthesize({ id, options }) {
       rate = result.sampleRate;
       parts.push(result.samples);
     }
-    rate ||= main.engine === "kokoro" ? 24000 : 22050;
+    rate ||= 24000;
     // A sentence with nothing to say ("* * *") becomes a short pause.
     if (!parts.some((p) => p.pause === undefined)) parts.push({ pause: 0.4 });
     const samples = concatenate(

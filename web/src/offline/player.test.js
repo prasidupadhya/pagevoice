@@ -73,6 +73,19 @@ it("pause prevents an in-flight audio load from starting and resume waits for th
   expect(player.state.status).toBe("playing");
   player.dispose();
 });
+it("resuming after the buffer ran out waits instead of replaying the last sentence", async () => {
+  const { book, audio, player } = setup();
+  for (let i = 0; i < 20; i++) book.prepared[`0:${i}`] = { key: "a" };
+  await player.start("b", 0, 0);
+  delete book.prepared["0:1"];
+  await player.next();
+  expect(player.state.status).toBe("buffering");
+  player.pause();
+  await player.resume();
+  expect(player.state.status).toBe("buffering");
+  expect(audio.play).toHaveBeenCalledOnce();
+  player.dispose();
+});
 it("stop revokes the current object URL and clears media state", async () => {
   const { book, player, audio } = setup();
   book.prepared["0:29"] = { key: "audio" };

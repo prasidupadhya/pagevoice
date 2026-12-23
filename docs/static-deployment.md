@@ -2,8 +2,7 @@
 
 The current `web/` is a browser-only PWA. It has no API client, authentication,
 PocketBase connection, Edge TTS call or serverless function. The Python CLI/API
-is optional and separate. Older backend deployment instructions remain in
-[deployment.md](deployment.md) for that historical power mode.
+is optional and separate.
 
 ## Vercel
 
@@ -13,45 +12,32 @@ is optional and separate. Older backend deployment instructions remain in
    `npm --prefix web run build`, output directory `web/dist`.
 4. Do not set any environment variables. Delete the old `VITE_API_BASE_URL` and
    `VITE_POCKETBASE_URL` variables if they exist. They are no longer read.
-5. Deploy the branch/PR preview first. Model downloads are large; test on Wi-Fi.
-6. Visit Offline tools and explicitly download Kokoro English and/or Piper Spanish.
-   PageVoice validates each file's size and SHA-256, then caches it. Install the PWA
-   if the browser offers the install action.
+5. Deploy the branch/PR preview first, and go through the checklist below on it.
 
-`vercel.json` contains a SPA rewrite excluding assets, model runtimes, licenses,
-robots, icons and the service worker. Hashed assets cache for one year; HTML and
-`sw.js` revalidate. The CSP permits only the site's assets, blob media/workers,
-WASM evaluation and the specific static model/data CDN redirect origins. It
-contains no arbitrary HTTPS wildcard. Fonts are self-hosted. Camera/microphone
-permissions are disabled. No book passages appear in network requests.
+`vercel.json` rewrites `/app/*` to the reader. Hashed assets cache for one year; HTML
+and `sw.js` revalidate. The content security policy permits only the site's own files,
+blob media and workers, WebAssembly, and the hosts the pinned voice and text-recognition
+files come from. Fonts are self-hosted. Camera and microphone are disabled.
 
-All ONNX runtimes use one thread. FFmpeg uses the single-threaded core. **No COOP
-or COEP headers are required**, and cross-origin static model downloads do not
-need COEP exceptions. Do not add multithreading without checking the runtime,
-model CDN CORS/CORP headers and isolation behavior first.
+`Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy:
+require-corp` make the page cross-origin isolated, which lets the Spanish voices use
+several threads (about three times faster). Without them narration still works, on one
+thread. Anything embedded from another site must send CORS or CORP headers.
 
-The first app-shell visit caches the code required for parsing, speech, OCR,
-search and exports. Model weights and language files download only on explicit
-request. Workbox caches the shell; the asset manager caches verified static files
-and OPFS stores partial downloads. Once the relevant tools are cached, airplane
-mode can parse books, prepare speech and export audio. OS-provided device speech
-is an exception: its offline behavior is outside the app's control.
+The first visit caches the app for offline use. A voice is fetched the first time
+someone listens, and text recognition the first time a scanned PDF is added. Each file is
+checked against its SHA-256 before it is kept.
 
 ## Verification checklist
 
-- Upload native-text PDF and EPUB; inspect detected language and section evidence.
-- Download EN/ES models; preview and prepare non-silent speech.
-- Click Listen from here in a later chapter; wait for the buffer and inspect
-  continued preparation in later chapters.
-- Reload; verify the shelf, position and prepared audio are retained.
-- Block the network; reload, upload another book and generate new local audio.
-- Download OCR explicitly; scan a PDF online and again with the network blocked.
-- Export chapter MP3 ZIP; optional M4B contains AAC audio and chapter metadata.
-- Remove a playing/preparing book; Undo within eight seconds; remove and wait for
-  purge. Confirm no audio/source records remain.
-- Open the credits page offline. Check light/sepia/dark at 360/375/768/1440 px.
+- Open an EPUB and a PDF. Check the language, the sections and the paragraphs.
+- Listen in English and in Spanish. Pause, change speed, and move to another section.
+- Reload. The book, the position and the prepared audio are still there.
+- Go offline. Reload, open another book, and listen to a new sentence.
+- Add a scanned PDF online, and again offline.
+- Remove a book. No audio or text of it remains in the browser's storage.
+- Check the three themes at 360, 768 and 1440 px, and `/licenses/credits.html`.
 
-Local and public-site results are recorded in [static-verification.md](static-verification.md).
 A successful local production build does not prove a live Vercel deployment. To
 run the real browser suite against a deployed static site after installing its
 test models, use the test-only override:
@@ -62,5 +48,4 @@ PAGEVOICE_TEST_BASE_URL=https://www.pagevoice.tech npm --prefix web run test:e2e
 ```
 
 This runs in isolated test browser profiles and does not modify other visitors'
-libraries. No Vercel environment variable is needed for this command.
-No backend origin or account setup is required for this release.
+libraries.

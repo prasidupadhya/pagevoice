@@ -67,7 +67,7 @@ afterEach(() => vi.unstubAllGlobals());
 it("starts without a backend, makes no API probe and never presents a connection banner", async () => {
   render(<App />);
   await screen.findByRole("heading", {
-    name: "Add a PDF or EPUB to start reading.",
+    name: "Add a book to start reading.",
   });
   expect(fetch).not.toHaveBeenCalled();
   expect(
@@ -77,7 +77,7 @@ it("starts without a backend, makes no API probe and never presents a connection
 it("has no downloads menu: voices and OCR are fetched only when needed", async () => {
   render(<App />);
   await screen.findByRole("heading", {
-    name: "Add a PDF or EPUB to start reading.",
+    name: "Add a book to start reading.",
   });
   expect(screen.queryByRole("button", { name: /Document tools/ })).toBeNull();
   expect(screen.queryByText(/Download/)).toBeNull();
@@ -85,27 +85,23 @@ it("has no downloads menu: voices and OCR are fetched only when needed", async (
 it("session-only import disappears in a fresh app instance, with keyboard-accessible confirmation", async () => {
   const first = render(<App />);
   await screen.findByRole("heading", {
-    name: "Add a PDF or EPUB to start reading.",
+    name: "Add a book to start reading.",
   });
-  await userEvent.click(screen.getByRole("button", { name: "Add a book" }));
-  const checkbox = screen.getByRole("checkbox");
-  await userEvent.click(checkbox);
-  expect(
-    screen.getByText(
-      "This book disappears when you close or refresh this tab.",
-    ),
-  ).toBeTruthy();
+  await userEvent.click(
+    screen.getByRole("button", { name: "Open a book without saving it" }),
+  );
   fireEvent.change(screen.getByLabelText("Choose a file"), {
     target: { files: [new File(["book"], "book.epub")] },
   });
   await screen.findByRole("heading", { name: "A quiet book" });
+  expect(screen.getByText(/Session only/)).toBeTruthy();
   expect(fetch).not.toHaveBeenCalled();
   first.unmount();
   render(<App />);
   await waitFor(() =>
     expect(
       screen.getByRole("heading", {
-        name: "Add a PDF or EPUB to start reading.",
+        name: "Add a book to start reading.",
       }),
     ).toBeTruthy(),
   );
@@ -126,13 +122,13 @@ it("announces an import, opens it, and finds text inside the reader", async () =
   );
   render(<App />);
   await screen.findByRole("heading", {
-    name: "Add a PDF or EPUB to start reading.",
+    name: "Add a book to start reading.",
   });
   fireEvent.change(screen.getByLabelText("Choose a file"), {
     target: { files: [new File(["book"], "book.epub")] },
   });
   await screen.findByText('Added "A quiet book".');
-  expect(screen.getByText("Not started")).toBeTruthy();
+  expect(screen.getByText(/Not started/)).toBeTruthy();
   await userEvent.click(screen.getByRole("button", { name: "Open" }));
   await screen.findByRole("tab", { name: "Read", selected: true });
   await userEvent.click(screen.getByRole("button", { name: "Find in book" }));

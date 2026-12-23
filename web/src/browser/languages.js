@@ -12,6 +12,18 @@ const MARKERS = {
   ),
 };
 
+// Older books use three-letter codes; the empty ones declare no language.
+const CODES = { eng: "en", spa: "es", und: "", mul: "", zxx: "" };
+
+function declaredLanguage(metadata) {
+  const code = String(metadata || "")
+    .trim()
+    .toLowerCase()
+    .replace(/_/gu, "-")
+    .split("-")[0];
+  return CODES[code] ?? code;
+}
+
 function unsupportedLanguage() {
   const error = new Error("unsupportedLanguage");
   error.code = "unsupportedLanguage";
@@ -19,11 +31,7 @@ function unsupportedLanguage() {
 }
 
 export function detectLanguage(texts, metadata = "", override = "") {
-  const declared = String(metadata || "")
-    .trim()
-    .toLowerCase()
-    .replace(/_/gu, "-")
-    .split("-")[0];
+  const declared = declaredLanguage(metadata);
   if (override && override !== "auto") {
     if (!["en", "es"].includes(override)) unsupportedLanguage();
     return {

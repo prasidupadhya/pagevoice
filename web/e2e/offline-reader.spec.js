@@ -15,7 +15,7 @@ test("reading, search and saved books work offline and send nothing anywhere", a
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("/app/");
   await expect(
-    page.getByRole("heading", { name: "Add a PDF or EPUB to start reading." }),
+    page.getByRole("heading", { name: "Add a book to start reading." }),
   ).toBeVisible();
   await upload(page, fixture("sample-epub3.epub"));
   await upload(page, fixture("native-text.pdf"));

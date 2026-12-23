@@ -14,22 +14,44 @@ globalThis.indexedDB
   })
   .catch(() => {});
 
-// Small screens: the site links open from a Menu button in the header.
-const menuButton = document.querySelector(".menu-button");
-const menu = document.getElementById("site-menu");
-const setMenu = (open) => {
-  menuButton.setAttribute("aria-expanded", String(open));
-  menu.dataset.open = String(open);
+// The voice sample: a passage marked sentence by sentence as it is read.
+const sample = document.querySelector(".sample"),
+  play = sample.querySelector(".play-button"),
+  audio = new Audio();
+let passage = sample.querySelector("blockquote");
+
+const mark = () => {
+  const sentences = [...passage.querySelectorAll("[data-at]")],
+    current = sentences.findLast((s) => audio.currentTime >= s.dataset.at);
+  for (const s of sentences) s.classList.toggle("lit", s === current);
 };
-menuButton?.addEventListener("click", () =>
-  setMenu(menuButton.getAttribute("aria-expanded") !== "true"),
-);
-menu?.addEventListener("click", (event) => {
-  if (event.target.closest("a")) setMenu(false);
+const start = () => {
+  const { src } = passage.dataset;
+  if (audio.getAttribute("src") !== src) audio.src = src;
+  audio.play().catch(() => {});
+};
+const reflect = () => {
+  sample.toggleAttribute("data-playing", !audio.paused);
+  play.setAttribute(
+    "aria-label",
+    audio.paused ? "Play the sample" : "Pause the sample",
+  );
+};
+audio.addEventListener("play", reflect);
+audio.addEventListener("pause", reflect);
+audio.addEventListener("timeupdate", mark);
+audio.addEventListener("ended", () => {
+  audio.currentTime = 0;
+  reflect();
 });
-document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape" && menu?.dataset.open === "true") {
-    setMenu(false);
-    menuButton.focus();
-  }
-});
+play.addEventListener("click", () => (audio.paused ? start() : audio.pause()));
+for (const choice of sample.querySelectorAll("[data-choose]"))
+  choice.addEventListener("click", () => {
+    const language = choice.dataset.choose;
+    for (const button of sample.querySelectorAll("[data-choose]"))
+      button.setAttribute("aria-pressed", String(button === choice));
+    for (const text of sample.querySelectorAll("blockquote, [data-lang]"))
+      text.hidden = (text.dataset.lang || text.lang) !== language;
+    passage = sample.querySelector(`blockquote[lang=${language}]`);
+    start();
+  });

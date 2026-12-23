@@ -199,7 +199,133 @@ describe("browser EPUB parser", () => {
   });
 });
 
+describe("EPUB markup found in real books", () => {
+  const prose = "<p>The cat was in the house and she had the key.</p>";
+  const sentence = "The cat was in the house and she had the key.";
+  const link = (href, label) => `<li><a href="${href}">${label}</a></li>`;
+  async function read(
+    body,
+    { toc = link("c.xhtml", "One"), lang = "en" } = {},
+  ) {
+    const zip = new JSZip();
+    zip.file("META-INF/container.xml", container);
+    zip.file(
+      "OPS/package.opf",
+      `<package xmlns:dc="http://purl.org/dc/elements/1.1/"><metadata><dc:title>T</dc:title><dc:language>${lang}</dc:language></metadata><manifest><item id="n" href="n.xhtml" media-type="application/xhtml+xml" properties="nav"/><item id="c" href="c.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="c"/></spine></package>`,
+    );
+    if (toc)
+      zip.file(
+        "OPS/n.xhtml",
+        `<html><body><nav><ol>${toc}</ol></nav></body></html>`,
+      );
+    zip.file(
+      "OPS/c.xhtml",
+      `\ufeff<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml"><head><title>x</title></head><body>${body}</body></html>`,
+    );
+    const data = await zip.generateAsync({ type: "uint8array" });
+    const book = await parseBookFile(
+      Object.assign(new Blob([data]), { name: "a.epub" }),
+    );
+    return book.chapters.map((c) => [c.title, c.sentences]);
+  }
+
+  it.each([
+    [
+      "named entities",
+      "<p>Wait&nbsp;here &mdash; now.</p>",
+      ["Wait here — now."],
+    ],
+    [
+      "paragraphs in <div>",
+      "<div>One was.</div><div>Two.</div>",
+      ["One was.", "Two."],
+    ],
+    [
+      "loose text",
+      "<div>Before.<p>Middle.</p>After.</div>",
+      ["Before.", "Middle.", "After."],
+    ],
+    [
+      "small headings",
+      "<h5>Aside</h5><p>After it.</p>",
+      ["Aside", "After it."],
+    ],
+    [
+      "list items without full stops",
+      "<ul><li>Apples</li><li>Oranges</li></ul>",
+      ["Apples", "Oranges"],
+    ],
+    ["table rows", "<table><tr><td>Tea</td><td>4</td></tr></table>", ["Tea 4"]],
+    ["unclosed tags", "<p>One<br>two.</p>", ["One two."]],
+    [
+      "a sentence broken across paragraphs",
+      "<p>The man at the</p><p>door left.</p>",
+      ["The man at the door left."],
+    ],
+  ])("keeps %s", async (_, body, expected) => {
+    expect(await read(prose + body)).toEqual([
+      ["One", [sentence, ...expected]],
+    ]);
+  });
+
+  it("keeps the text of a section that the contents link to by its wrapper", async () => {
+    const body = `<section id="ch1"><h1>1</h1>${prose}<p>She left.</p></section>`;
+    expect(
+      await read(body, { toc: link("c.xhtml#ch1", "Chapter One") }),
+    ).toEqual([["Chapter One", [sentence, "She left."]]]);
+  });
+
+  it("splits at contents links to paragraphs and to empty anchors", async () => {
+    const body = `<p id="a">He was first.</p><h2><a id="b"></a>B</h2>${prose}`;
+    const toc = link("c.xhtml#a", "A") + link("c.xhtml#b", "Second");
+    expect(await read(body, { toc })).toEqual([
+      ["A", ["He was first."]],
+      ["Second", [sentence]],
+    ]);
+  });
+
+  it.each([
+    [
+      "links to a website",
+      link("c.xhtml", "One") + link("https://a.com", "Web"),
+    ],
+    ["is missing", ""],
+  ])("opens a book whose contents list %s", async (_, toc) => {
+    expect((await read(prose, { toc }))[0][1]).toEqual([sentence]);
+  });
+
+  it.each(["eng", "und", "en-GB"])(
+    "accepts the language tag %s",
+    async (lang) => {
+      expect((await read(prose, { lang }))[0][1]).toEqual([sentence]);
+    },
+  );
+});
+
 describe("native text PDF structure extraction", () => {
+  it("starts paragraphs at indents and wider gaps, never inside a sentence", async () => {
+    const lines = [
+      ["The lamp was lit before", 72, 700],
+      ["the evening boat came in.", 72, 686],
+      ["Nobody waited for it.", 90, 672],
+      ["The harbour was empty, and", 72, 658],
+      ["the rain had started.", 90, 644],
+      ["Mira closed the door.", 72, 616],
+    ].map(([text, x, y]) => textItem(text, x, y));
+    const book = await parseBookFile(
+      fileFrom(new TextEncoder().encode("%PDF-1.4"), "harbour.pdf"),
+      "en",
+      () => {},
+      { pdfLoader: fakePdfLoader([lines]) },
+    );
+    expect(book.chapters[0].sentences).toEqual([
+      "The lamp was lit before the evening boat came in.",
+      "Nobody waited for it.",
+      "The harbour was empty, and the rain had started.",
+      "Mira closed the door.",
+    ]);
+    expect(book.chapters[0].paragraphs).toEqual([0, 1, 3]);
+  });
   it("detects Spanish in a PDF with no language tag", async () => {
     const loader = fakePdfLoader([
       [
@@ -289,5 +415,98 @@ describe("native text PDF structure extraction", () => {
     await expect(
       parseBookFile(scan, "es", () => {}, { pdfLoader: loader }),
     ).rejects.toMatchObject({ code: "ocrRequired" });
+  });
+
+  const readPages = (...pages) =>
+    parseBookFile(
+      fileFrom(new TextEncoder().encode("%PDF-1.4"), "a.pdf"),
+      "en",
+      () => {},
+      { pdfLoader: fakePdfLoader(pages) },
+    );
+  const run = (str, x, y, width, height = 10) => ({
+    str,
+    transform: [height, 0, 0, height, x, y],
+    width,
+    height,
+  });
+
+  it("reads two columns one after the other, below a title across both", async () => {
+    const left = [
+      "The left side",
+      "is read from",
+      "top to bottom",
+      "before",
+      "the other.",
+    ];
+    const right = [
+      "Then the right",
+      "side of this",
+      "page is read",
+      "in the same",
+      "way.",
+    ];
+    const book = await readPages([
+      run("A title set across the whole page.", 72, 740, 460),
+      ...left.flatMap((text, i) => [
+        run(text, 72, 700 - i * 12, 220),
+        run(right[i], 312, 700 - i * 12, 220),
+      ]),
+    ]);
+    expect(book.chapters[0].sentences).toEqual([
+      "A title set across the whole page.",
+      "The left side is read from top to bottom before the other.",
+      "Then the right side of this page is read in the same way.",
+    ]);
+  });
+
+  it("starts sections at numbered headings and names text without one", async () => {
+    const book = await readPages([
+      run("The paper was short.", 72, 720, 200),
+      run("1. Introduction", 72, 700, 90, 12),
+      run("It has a point.", 72, 680, 200),
+      run("2 And then this line was only text.", 72, 660, 200),
+    ]);
+    expect(book.chapters.map((c) => c.title)).toEqual([
+      "Section 1",
+      "1. Introduction",
+    ]);
+    expect(book.chapters[1].sentences).toHaveLength(2);
+  });
+
+  it("does not take the page numbers of a contents list for a column", async () => {
+    const book = await readPages(
+      Array.from({ length: 6 }, (_, i) => [
+        run(`Part ${i + 1} of it`, 72, 700 - i * 12, 220),
+        run(`${i + 10}.`, 520, 700 - i * 12, 12),
+      ]).flat(),
+    );
+    expect(book.chapters[0].sentences[0]).toBe("Part 1 of it 10.");
+  });
+
+  it("joins a line's pieces by their spacing and keeps raised text in place", async () => {
+    const book = await readPages([
+      run("The", 72, 700, 20),
+      run("W", 96, 700, 11),
+      run("orld was open", 107, 700, 80),
+      run("1", 187, 704, 4, 6),
+      run("then.", 195, 700, 30),
+    ]);
+    expect(book.chapters[0].sentences).toEqual(["The World was open1 then."]);
+  });
+
+  it("lists sideways margin text for review instead of reading it", async () => {
+    const book = await readPages([
+      run("The first line was", 72, 700, 220),
+      {
+        ...run("arXiv stamp", 20, 694, 90),
+        transform: [0, 20, -20, 0, 20, 694],
+      },
+      run("cut in two.", 72, 688, 220),
+    ]);
+    expect(book.chapters[0].sentences).toEqual([
+      "The first line was cut in two.",
+    ]);
+    expect(book.warnings).toEqual([{ page: 1, text: "arXiv stamp" }]);
   });
 });

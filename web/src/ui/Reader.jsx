@@ -1,41 +1,42 @@
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
-import { useVirtualizer } from "@tanstack/react-virtual";
+import {
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   ArrowLeft,
-  BookOpen,
-  Search,
-  SlidersHorizontal,
-  Play,
-  Bookmark,
-  PenLine,
-  ChevronLeft,
-  ChevronRight,
   ChevronUp,
   ChevronDown,
-  Menu,
-  Trash2,
-  Check,
-  Volume2,
-  Copy,
+  List,
+  Search,
   X,
   Keyboard,
-  Plus,
   Maximize2,
   Minimize2,
-  LoaderCircle,
 } from "lucide-react";
 import Modal from "./Modal";
-import PlayerPanel from "./PlayerPanel";
-import { fold, findMatches, highlightParts, MIN_QUERY } from "./find";
-import { voicesFor, voiceLabel } from "../offline/voices";
-import { progressOf } from "../offline/format";
-import { applySectionReview } from "../browser/analysis";
+import Page from "./Page";
+import Contents from "./Contents";
+import Explore from "./Explore";
+import VoicePanel from "./VoicePanel";
+import PlayerBar from "./PlayerBar";
+import { fold, findMatches, MIN_QUERY } from "./find";
+import { voicesFor } from "../offline/voices";
+import { errorCode, progressOf } from "../offline/format";
+import en from "../locales/en";
 
-const MEASURES = { narrow: "28em", medium: "34em", wide: "42em" };
-const TABS = [
-  ["read", BookOpen],
-  ["explore", Search],
-  ["voice", SlidersHorizontal],
+const TABS = ["read", "explore", "voice"];
+const SHORTCUTS = [
+  [["Space"], "shortcutPlay"],
+  [["J", "K"], "shortcutSentence"],
+  [["/", "Ctrl F"], "shortcutFind"],
+  [["Enter", "Shift Enter"], "shortcutFindStep"],
+  [["F"], "shortcutFocus"],
+  [["Esc"], "shortcutEscape"],
+  [["?"], "shortcutHelp"],
 ];
 
 function useMediaQuery(query) {
@@ -49,6 +50,126 @@ function useMediaQuery(query) {
   return matches;
 }
 
+function FindBar({ t, query, setQuery, count, index, onStep, onClose, field }) {
+  return (
+    <div className="find-bar" role="search">
+      <label className="search-field">
+        <Search size={18} aria-hidden="true" />
+        <span className="sr-only">{t("find")}</span>
+        <input
+          ref={field}
+          type="search"
+          value={query}
+          placeholder={t("findPlaceholder")}
+          maxLength={200}
+          onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(e) => {
+            if (!["Enter", "Escape"].includes(e.key)) return;
+            e.preventDefault();
+            if (e.key === "Escape") onClose();
+            else onStep(e.shiftKey ? -1 : 1);
+          }}
+        />
+      </label>
+      <span className="find-count" role="status">
+        {count === null
+          ? ""
+          : count
+            ? t("findCount", {
+                current: index + 1,
+                total: count >= 5000 ? "5000+" : count,
+              })
+            : t("findNone")}
+      </span>
+      {[
+        ["findPrevious", ChevronUp, () => onStep(-1), !count],
+        ["findNext", ChevronDown, () => onStep(1), !count],
+        ["closeFind", X, onClose, false],
+      ].map(([label, Icon, run, disabled]) => (
+        <button
+          key={label}
+          className="icon-button"
+          aria-label={t(label)}
+          disabled={disabled}
+          onClick={run}
+        >
+          <Icon size={20} />
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function SentenceEditor({ book, row, api, t, run, busy, onClose, toast }) {
+  const id = `${row.chapter}:${row.sentence}`,
+    [text, setText] = useState(
+      book.chapters[row.chapter].sentences[row.sentence],
+    ),
+    [speaker, setSpeaker] = useState(book.characters?.speakers[id] || "");
+  const save = () =>
+    api.edit(book.id, row.chapter, row.sentence, text, speaker);
+  return (
+    <Modal title={t("editSentence")} closeLabel={t("close")} onClose={onClose}>
+      <p className="muted">
+        {t("editHelp")} {t("splitHelp")}
+      </p>
+      <label>
+        {t("editText")}
+        <textarea
+          rows={6}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          maxLength={8000}
+        />
+      </label>
+      <label>
+        {t("speaker")}
+        <select value={speaker} onChange={(e) => setSpeaker(e.target.value)}>
+          <option value="">{t("narrator")}</option>
+          {book.characters?.characters.map((c) => (
+            <option key={c.name} value={c.name}>
+              {c.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      {/* The page's own message is behind this dialog. */}
+      {api.error && (
+        <p className="danger" role="alert">
+          {t(en[api.error] ? api.error : "unexpectedError")}
+        </p>
+      )}
+      <div className="button-row modal-actions">
+        <button
+          disabled={busy || !text.trim()}
+          onClick={() =>
+            run(async () => {
+              await save();
+              await api.regenerate(book.id, row.chapter, row.sentence);
+              onClose();
+            })
+          }
+        >
+          {t("regenerate")}
+        </button>
+        <button
+          className="primary"
+          disabled={busy || !text.trim()}
+          onClick={() =>
+            run(async () => {
+              await save();
+              onClose();
+              toast(t("sentenceSaved"));
+            })
+          }
+        >
+          {t("save")}
+        </button>
+      </div>
+    </Modal>
+  );
+}
+
 export default function Reader({
   book,
   api,
@@ -57,117 +178,98 @@ export default function Reader({
   setPref,
   focus,
   setFocus,
+  display,
   onBack,
-  onDelete,
   toast,
 }) {
   const [chapter, setChapter] = useState(book.position.chapter),
+    [target, setTarget] = useState({
+      sentence: book.position.sentence,
+      align: "start",
+    }),
     [tab, setTab] = useState("read"),
     [drawer, setDrawer] = useState(false),
     [help, setHelp] = useState(false),
-    [editor, setEditor] = useState(null),
-    [editText, setEditText] = useState(""),
-    [speaker, setSpeaker] = useState(""),
-    [review, setReview] = useState(null),
-    [reviewTitle, setReviewTitle] = useState(""),
-    [reviewKind, setReviewKind] = useState("unclassified"),
-    [query, setQuery] = useState(""),
-    [filter, setFilter] = useState(""),
-    [hits, setHits] = useState([]),
-    [searching, setSearching] = useState(false),
-    [voiceLoad, setVoiceLoad] = useState(null),
+    [editing, setEditing] = useState(null),
     [busy, setBusy] = useState(false),
-    [charName, setCharName] = useState(""),
     [findOpen, setFindOpen] = useState(false),
     [findQuery, setFindQuery] = useState(""),
-    [findIndex, setFindIndex] = useState(0),
-    [activeSentence, setActiveSentence] = useState(null),
-    [headingHeight, setHeadingHeight] = useState(0);
-  const scroll = useRef(null),
-    searchRef = useRef(null),
-    findRef = useRef(null),
-    searchWorker = useRef(null),
-    drawerRef = useRef(null),
-    tabRefs = useRef({}),
-    heading = useRef(null),
-    searchSequence = useRef(0),
-    restoring = useRef(true);
+    [findIndex, setFindIndex] = useState(0);
+  const findField = useRef(null),
+    tabs = useRef({}),
+    spokenChapter = useRef(null);
   const narrow = useMediaQuery("(max-width: 1099px)"),
     compact = narrow || focus;
-  const c = book.chapters[chapter] || book.chapters[0],
-    position =
-      api.playback.bookId === book.id && api.playback.row
-        ? api.playback.row
-        : book.position;
-  const sentences = c.sentences,
-    virtual = useVirtualizer({
-      count: sentences.length,
-      getScrollElement: () => scroll.current,
-      estimateSize: () => prefs.textSize * 3.4,
-      overscan: 8,
-      paddingStart: 40,
-      scrollMargin: headingHeight,
-    });
   const playback =
       api.playback.bookId === book.id ? api.playback : { status: "idle" },
     preparation =
-      api.preparation.bookId === book.id ? api.preparation : { status: "idle" };
+      api.preparation.bookId === book.id ? api.preparation : { status: "idle" },
+    position = playback.row || book.position,
+    listening = ["playing", "starting", "buffering"].includes(playback.status);
   // Only voices in the book's language are offered for it.
-  const voices = voicesFor(api.voices, book.language),
-    voiceReady = voices.length > 0;
-  const genderLabels = { male: t("voiceMale"), female: t("voiceFemale") };
-  const percent = progressOf({ ...book, position });
-  // Sentences with audio per section, counted once per change rather than on
-  // every render (the reader re-renders on each scroll frame).
-  const preparedByChapter = useMemo(() => {
-    const counts = [];
-    for (const key in book.prepared) {
-      const chapter = Number(key.slice(0, key.indexOf(":")));
-      counts[chapter] = (counts[chapter] || 0) + 1;
-    }
-    return counts;
-  }, [book.prepared]);
+  const voices = voicesFor(api.voices, book.language);
 
-  // Find in book
   const foldedBook = useMemo(
     () => (findOpen ? book.chapters.map((ch) => ch.sentences.map(fold)) : []),
     [book.chapters, findOpen],
   );
-  const deferredFind = useDeferredValue(findQuery);
+  const deferredFind = useDeferredValue(findQuery),
+    finding = findOpen && deferredFind.trim().length >= MIN_QUERY;
   const matches = useMemo(
     () => findMatches(foldedBook, deferredFind),
     [foldedBook, deferredFind],
   );
-  const match = matches[findIndex];
-  const findActive = findOpen && deferredFind.trim().length >= MIN_QUERY;
 
   const run = async (fn) => {
     setBusy(true);
+    api.setError(null);
     try {
       await fn();
     } catch (e) {
-      if (e.message !== "cancelled") api.setError(e.message);
+      if (e.message !== "cancelled") api.setError(errorCode(e));
     } finally {
       setBusy(false);
     }
   };
-  const show = (ch, s = 0) => {
+  const show = (ch, sentence = 0, align = sentence ? "center" : "start") => {
     setChapter(ch);
+    setTarget({ sentence, align });
     setTab("read");
     setDrawer(false);
-    setTimeout(() => virtual.scrollToIndex(s, { align: "center" }), 40);
   };
-  const listen = (ch, s) => {
-    show(ch, s);
-    api.listen(book.id, ch, s).catch((e) => api.setError(e.message));
+  const listen = (ch, s) =>
+    api.listen(book.id, ch, s).catch((e) => api.setError(errorCode(e)));
+  const savePosition = (ch, sentence) => {
+    const saved = api.refs.current.store.get(book.id)?.position;
+    if (saved?.chapter !== ch || saved.sentence !== sentence)
+      api
+        .update(book.id, { position: { chapter: ch, sentence } })
+        .catch(() => {});
+  };
+  const onRead = useCallback(
+    (ch, sentence) => {
+      if (!listening) savePosition(ch, sentence);
+    },
+    [book.id, listening],
+  );
+  const seek = (ch, sentence) => {
+    show(ch, sentence);
+    if (listening) listen(ch, sentence);
+    else {
+      // Play continues from the new place, not from the paused sentence.
+      if (playback.status !== "idle") api.stopPlayback();
+      savePosition(ch, sentence);
+    }
+  };
+  const openTab = (id) => {
+    if (id === "read" && tab !== "read")
+      show(position.chapter, position.sentence, "start");
+    else setTab(id);
   };
   const openFind = () => {
     setTab("read");
     setFindOpen(true);
-    setTimeout(() => {
-      findRef.current?.focus();
-      findRef.current?.select();
-    }, 30);
+    setTimeout(() => findField.current?.select(), 30);
   };
   const closeFind = () => {
     setFindOpen(false);
@@ -177,7 +279,7 @@ export default function Reader({
     if (!matches.length) return;
     const next = (findIndex + delta + matches.length) % matches.length;
     setFindIndex(next);
-    show(matches[next].chapter, matches[next].sentence);
+    show(matches[next].chapter, matches[next].sentence, "center");
   };
   // Jump to the first match at or after the current section as the query changes.
   useEffect(() => {
@@ -187,135 +289,24 @@ export default function Reader({
       matches.findIndex((m) => m.chapter >= chapter),
     );
     setFindIndex(first);
-    show(matches[first].chapter, matches[first].sentence);
+    show(matches[first].chapter, matches[first].sentence, "center");
   }, [matches]);
-
-  // The chapter heading scrolls with the text; the list starts below it.
-  useEffect(() => {
-    if (!heading.current) return;
-    const observer = new ResizeObserver(([entry]) =>
-      setHeadingHeight(entry.target.offsetHeight),
-    );
-    observer.observe(heading.current);
-    return () => observer.disconnect();
-  }, [tab]);
-  useEffect(() => {
-    const worker = new Worker(
-      new URL("../offline/search.worker.js", import.meta.url),
-      { type: "module" },
-    );
-    searchWorker.current = worker;
-    return () => worker.terminate();
-  }, []);
-  useEffect(() => {
-    // The worker only needs the text; it builds its own keyword index.
-    searchWorker.current?.postMessage({
-      book: { language: book.language, chapters: book.chapters },
-    });
-  }, [book.chapters, book.language]);
-  useEffect(() => {
-    const id = ++searchSequence.current;
-    setSearching(!!query.trim());
-    const timer = setTimeout(() => {
-      searchWorker.current.onmessage = ({ data }) => {
-        if (data.id === searchSequence.current) {
-          setHits(data.hits);
-          setSearching(false);
-        }
-      };
-      searchWorker.current.postMessage({ id, query, chapter: filter });
-    }, 180);
-    return () => clearTimeout(timer);
-  }, [query, filter]);
-  useEffect(() => {
-    if (scroll.current) scroll.current.scrollTop = 0;
-  }, [chapter]);
-  useEffect(() => {
-    if (tab !== "read" || chapter !== book.position.chapter) return;
-    const timer = setTimeout(() => {
-      // At the start of a section, show its heading rather than sentence one.
-      if (book.position.sentence === 0 && scroll.current)
-        scroll.current.scrollTop = 0;
-      else virtual.scrollToIndex(book.position.sentence, { align: "start" });
-      setTimeout(() => (restoring.current = false), 300);
-    }, 70);
-    return () => clearTimeout(timer);
-  }, [book.id, tab]);
-  // Remember the reading position while the reader scrolls without audio.
-  useEffect(() => {
-    const element = scroll.current;
-    if (!element || tab !== "read") return;
-    let timer;
-    const save = () => {
-      clearTimeout(timer);
-      timer = setTimeout(() => {
-        if (restoring.current || api.playback.status === "playing") return;
-        const top = element.scrollTop + 48,
-          item = virtual.getVirtualItems().find((i) => i.end > top);
-        if (!item) return;
-        const current = api.refs.current.store.get(book.id)?.position;
-        if (
-          current &&
-          current.chapter === chapter &&
-          current.sentence === item.index
-        )
-          return;
-        api
-          .update(book.id, {
-            position: { chapter, sentence: item.index },
-          })
-          .catch(() => {});
-      }, 700);
-    };
-    element.addEventListener("scroll", save, { passive: true });
-    return () => {
-      clearTimeout(timer);
-      element.removeEventListener("scroll", save);
-    };
-  }, [chapter, tab, book.id, api.playback.status]);
-  useEffect(() => {
-    if (!drawer) return;
-    const previous = document.activeElement;
-    const focusable = () =>
-      [...drawerRef.current.querySelectorAll("button,a[href]")].filter(
-        (el) => el.getClientRects().length,
-      );
-    (
-      drawerRef.current.querySelector('[aria-current="page"]') || focusable()[0]
-    )?.focus();
-    const key = (e) => {
-      if (e.key === "Escape") setDrawer(false);
-      if (e.key === "Tab") {
-        const els = focusable(),
-          first = els[0],
-          last = els.at(-1);
-        if (e.shiftKey && document.activeElement === first) {
-          e.preventDefault();
-          last?.focus();
-        } else if (!e.shiftKey && document.activeElement === last) {
-          e.preventDefault();
-          first?.focus();
-        }
-      }
-    };
-    document.addEventListener("keydown", key);
-    return () => {
-      document.removeEventListener("keydown", key);
-      if (previous?.isConnected) previous.focus();
-    };
-  }, [drawer]);
   useEffect(() => {
     if (!compact) setDrawer(false);
   }, [compact]);
   useEffect(() => {
     if (focus) setTab("read");
   }, [focus]);
+  // Turn the page with the voice, unless another section is being read.
   useEffect(() => {
-    if (playback.status === "playing" && playback.row) {
-      if (playback.row.chapter !== chapter) setChapter(playback.row.chapter);
-      else virtual.scrollToIndex(playback.row.sentence, { align: "center" });
-    }
-  }, [playback.row?.id, playback.status]);
+    if (!playback.row) return;
+    const previous = spokenChapter.current,
+      { chapter: next, sentence } = playback.row;
+    spokenChapter.current = next;
+    if (next === chapter || (previous !== null && previous !== chapter)) return;
+    setChapter(next);
+    setTarget({ sentence, align: sentence ? "center" : "start" });
+  }, [playback.row?.chapter]);
   useEffect(() => {
     const key = (e) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "f") {
@@ -342,94 +333,87 @@ export default function Reader({
           [" ", "Enter"].includes(e.key))
       )
         return;
-      if (e.key === "Escape") {
-        if (findOpen) closeFind();
-        else if (focus) setFocus(false);
-        return;
-      }
-      if (e.code === "Space") {
-        e.preventDefault();
-        api.togglePlayback(book);
-      }
-      if (e.key === "?") setHelp(true);
-      if (e.key === "/") {
-        e.preventDefault();
-        openFind();
-      }
-      if (e.key.toLowerCase() === "f" && !e.shiftKey) setFocus(!focus);
-      if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
-        e.preventDefault();
-        api.refs.current.player.seek(e.key === "ArrowLeft" ? -10 : 10);
-      }
-      if (e.key.toLowerCase() === "j" || e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        api.refs.current.player.next(e.key.toLowerCase() === "j" ? -1 : 1);
-      }
+      const press = {
+        " ": () => api.togglePlayback(book),
+        "/": openFind,
+        "?": () => setHelp(true),
+        f: () => setFocus(!focus),
+        j: () => api.refs.current.player.next(-1),
+        k: () => api.refs.current.player.next(1),
+        Escape: () => (findOpen ? closeFind() : focus && setFocus(false)),
+      }[e.key.length === 1 ? e.key.toLowerCase() : e.key];
+      if (!press) return;
+      e.preventDefault();
+      press();
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [book, playback, findOpen, matches, findIndex, focus]);
+  });
   const bookmark = async (ch, s) => {
     const id = `${ch}:${s}`,
-      marks = book.bookmarks || [];
+      marks = book.bookmarks || [],
+      saved = marks.includes(id);
     await api.update(book.id, {
-      bookmarks: marks.includes(id)
-        ? marks.filter((v) => v !== id)
-        : [...marks, id],
+      bookmarks: saved ? marks.filter((v) => v !== id) : [...marks, id],
     });
-    toast(t(marks.includes(id) ? "bookmarkRemoved" : "bookmarkSaved"));
+    toast(t(saved ? "bookmarkRemoved" : "bookmarkSaved"));
   };
   const tabKey = (e, index) => {
-    const delta = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
-    if (!delta && e.key !== "Home" && e.key !== "End") return;
+    const next = {
+      ArrowRight: (index + 1) % TABS.length,
+      ArrowLeft: (index + TABS.length - 1) % TABS.length,
+      Home: 0,
+      End: TABS.length - 1,
+    }[e.key];
+    if (next === undefined) return;
     e.preventDefault();
-    const next =
-      e.key === "Home"
-        ? 0
-        : e.key === "End"
-          ? TABS.length - 1
-          : (index + delta + TABS.length) % TABS.length;
-    setTab(TABS[next][0]);
-    tabRefs.current[TABS[next][0]]?.focus();
+    openTab(TABS[next]);
+    tabs.current[TABS[next]]?.focus();
   };
-  const renderText = (text, isMatch) =>
-    findActive && isMatch
-      ? highlightParts(text, deferredFind).map((part, i) =>
-          part.match ? <mark key={i}>{part.text}</mark> : part.text,
-        )
-      : text;
-  const matchSet = useMemo(
-    () =>
-      new Set(
-        findActive
-          ? matches.filter((m) => m.chapter === chapter).map((m) => m.sentence)
-          : [],
-      ),
-    [matches, chapter, findActive],
-  );
+  const panel = {
+    role: "tabpanel",
+    id: `panel-${tab}`,
+    "aria-labelledby": `tab-${tab}`,
+  };
+  const shared = { book, api, t, run, busy, toast, onShow: show };
   return (
-    <main
-      className={`reader-room ${compact ? "compact" : ""} ${focus ? "is-focus" : ""}`}
-    >
-      <div className="reader-bar">
+    <main className={`reader ${focus ? "is-focus" : ""}`}>
+      <header className="reader-bar">
         <button
-          className="ghost small back-button"
+          className="icon-button"
           onClick={onBack}
           aria-label={t("back")}
+          title={t("back")}
         >
-          <ArrowLeft size={18} aria-hidden="true" />
-          <span className="bar-label">{t("library")}</span>
+          <ArrowLeft size={20} />
         </button>
         <div className="reader-title">
-          <span className="reader-book-title">{book.title}</span>
-          <span className="reader-meta">
+          <strong>{book.title}</strong>
+          <span>
             {t("sectionOf", {
               current: chapter + 1,
               total: book.chapters.length,
             })}
             {" · "}
-            {t("bookProgress", { percent })}
+            {t("bookProgress", { percent: progressOf({ ...book, position }) })}
           </span>
+        </div>
+        <div className="reader-tabs" role="tablist" aria-label={book.title}>
+          {TABS.map((id, index) => (
+            <button
+              key={id}
+              ref={(el) => (tabs.current[id] = el)}
+              role="tab"
+              id={`tab-${id}`}
+              aria-selected={tab === id}
+              aria-controls={tab === id ? `panel-${id}` : undefined}
+              tabIndex={tab === id ? 0 : -1}
+              onClick={() => openTab(id)}
+              onKeyDown={(e) => tabKey(e, index)}
+            >
+              {t(id)}
+            </button>
+          ))}
         </div>
         <div className="reader-actions">
           {compact && (
@@ -440,7 +424,7 @@ export default function Reader({
               aria-expanded={drawer}
               title={t("chapters")}
             >
-              <Menu size={18} />
+              <List size={20} />
             </button>
           )}
           <button
@@ -450,880 +434,117 @@ export default function Reader({
             aria-pressed={findOpen}
             title={`${t("find")} (/)`}
           >
-            <Search size={18} />
+            <Search size={20} />
+          </button>
+          {display}
+          <button
+            className="icon-button wide-only"
+            onClick={() => setHelp(true)}
+            aria-label={t("shortcuts")}
+            title={`${t("shortcuts")} (?)`}
+          >
+            <Keyboard size={20} />
           </button>
           <button
-            className="icon-button"
+            className="icon-button focus-button"
             onClick={() => setFocus(!focus)}
             aria-label={t(focus ? "exitFocus" : "focusMode")}
             aria-pressed={focus}
             title={`${t(focus ? "exitFocus" : "focusMode")} (F)`}
           >
-            {focus ? <Minimize2 size={18} /> : <Maximize2 size={18} />}
-          </button>
-          <button
-            className="icon-button wide-only"
-            aria-label={t("shortcuts")}
-            title={`${t("shortcuts")} (?)`}
-            onClick={() => setHelp(true)}
-          >
-            <Keyboard size={18} />
-          </button>
-          <button
-            className="icon-button"
-            onClick={() => onDelete(book)}
-            aria-label={t("remove")}
-            title={t("remove")}
-          >
-            <Trash2 size={18} />
+            {focus ? <Minimize2 size={20} /> : <Maximize2 size={20} />}
           </button>
         </div>
-      </div>
-      <div className="reading-progress" aria-hidden="true">
-        <span style={{ width: `${percent}%` }} />
-      </div>
-      <div className="reader-layout">
-        {drawer && (
-          <div
-            className="drawer-backdrop"
-            aria-hidden="true"
-            onClick={() => setDrawer(false)}
+      </header>
+      <Contents
+        book={book}
+        chapter={chapter}
+        drawer={compact}
+        open={drawer}
+        t={t}
+        onClose={() => setDrawer(false)}
+        onShow={show}
+      />
+      {tab === "read" ? (
+        <div className="read-panel" {...panel}>
+          {findOpen && (
+            <FindBar
+              t={t}
+              field={findField}
+              query={findQuery}
+              setQuery={setFindQuery}
+              count={finding ? matches.length : null}
+              index={findIndex}
+              onStep={stepFind}
+              onClose={closeFind}
+            />
+          )}
+          <Page
+            key={chapter}
+            book={book}
+            chapter={chapter}
+            target={target}
+            playback={playback}
+            prefs={prefs}
+            t={t}
+            query={finding ? deferredFind : ""}
+            match={finding ? matches[findIndex] : null}
+            onListen={listen}
+            onBookmark={bookmark}
+            onEdit={(ch, sentence) => setEditing({ chapter: ch, sentence })}
+            onShow={show}
+            onRead={onRead}
           />
-        )}
-        <nav
-          ref={drawerRef}
-          role={drawer ? "dialog" : undefined}
-          aria-modal={drawer ? "true" : undefined}
-          className={`chapter-drawer ${drawer ? "open" : ""}`}
-          aria-label={t("chapters")}
-          hidden={compact && !drawer}
-        >
-          <div className="drawer-heading">
-            <h2 className="eyebrow">{t("chapters")}</h2>
-            {compact && (
-              <button
-                className="icon-button small"
-                onClick={() => setDrawer(false)}
-                aria-label={t("close")}
-              >
-                <X size={18} />
-              </button>
-            )}
-          </div>
-          <ol>
-            {book.chapters.map((ch, index) => {
-              const section = book.analysis.sections[index],
-                count = preparedByChapter[index] || 0;
-              return (
-                <li key={index}>
-                  <button
-                    onClick={() => show(index)}
-                    aria-current={index === chapter ? "page" : undefined}
-                  >
-                    <span className="chapter-number">{index + 1}</span>
-                    <span className="chapter-text">
-                      <span className="chapter-name">{ch.title}</span>
-                      {(["front_matter", "back_matter"].includes(
-                        section?.kind,
-                      ) ||
-                        count > 0 ||
-                        index === book.startChapter) && (
-                        <small>
-                          {["front_matter", "back_matter"].includes(
-                            section?.kind,
-                          ) && <span>{t(section.kind)}</span>}
-                          {index === book.startChapter && (
-                            <span>{t("start")}</span>
-                          )}
-                          {count > 0 && (
-                            <span>
-                              {count === ch.sentences.length ? (
-                                <Check size={12} aria-hidden="true" />
-                              ) : null}
-                              {t("audioReady", {
-                                n: count,
-                                total: ch.sentences.length,
-                              })}
-                            </span>
-                          )}
-                        </small>
-                      )}
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ol>
-          <div className="drawer-bookmarks">
-            <h2 className="eyebrow">{t("bookmarks")}</h2>
-            {!(book.bookmarks || []).length ? (
-              <p className="fine-print">{t("noBookmarks")}</p>
-            ) : (
-              book.bookmarks.map((id) => {
-                const [ch, s] = id.split(":").map(Number);
-                return (
-                  <button
-                    className="bookmark-link"
-                    key={id}
-                    onClick={() => show(ch, s)}
-                  >
-                    <Bookmark size={14} aria-hidden="true" />
-                    <span>{book.chapters[ch]?.sentences[s]?.slice(0, 90)}</span>
-                  </button>
-                );
-              })
-            )}
-          </div>
-        </nav>
-        <section className="reader-center">
-          <div className="reader-tabs" role="tablist" aria-label={book.title}>
-            {TABS.map(([id, Icon], index) => (
-              <button
-                key={id}
-                ref={(el) => (tabRefs.current[id] = el)}
-                role="tab"
-                id={`tab-${id}`}
-                aria-selected={tab === id}
-                aria-controls={`panel-${id}`}
-                tabIndex={tab === id ? 0 : -1}
-                onClick={() => setTab(id)}
-                onKeyDown={(e) => tabKey(e, index)}
-              >
-                <Icon size={16} aria-hidden="true" />
-                <span>{t(id)}</span>
-              </button>
-            ))}
-          </div>
-          {tab === "read" && (
-            <div
-              className="read-panel"
-              role="tabpanel"
-              id="panel-read"
-              aria-labelledby="tab-read"
-            >
-              {findOpen && (
-                <div className="find-bar" role="search">
-                  <label className="search-field">
-                    <Search size={16} aria-hidden="true" />
-                    <span className="sr-only">{t("find")}</span>
-                    <input
-                      ref={findRef}
-                      type="search"
-                      value={findQuery}
-                      placeholder={t("findPlaceholder")}
-                      maxLength={200}
-                      onChange={(e) => setFindQuery(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") {
-                          e.preventDefault();
-                          stepFind(e.shiftKey ? -1 : 1);
-                        }
-                        if (e.key === "Escape") {
-                          e.preventDefault();
-                          closeFind();
-                        }
-                      }}
-                    />
-                  </label>
-                  <span className="find-count" role="status">
-                    {findActive
-                      ? matches.length
-                        ? t("findCount", {
-                            current: findIndex + 1,
-                            total:
-                              matches.length >= 5000 ? "5000+" : matches.length,
-                          })
-                        : t("findNone")
-                      : ""}
-                  </span>
-                  <button
-                    className="icon-button small"
-                    aria-label={t("findPrevious")}
-                    disabled={!matches.length}
-                    onClick={() => stepFind(-1)}
-                  >
-                    <ChevronUp size={18} />
-                  </button>
-                  <button
-                    className="icon-button small"
-                    aria-label={t("findNext")}
-                    disabled={!matches.length}
-                    onClick={() => stepFind(1)}
-                  >
-                    <ChevronDown size={18} />
-                  </button>
-                  <button
-                    className="icon-button small"
-                    aria-label={t("closeFind")}
-                    onClick={closeFind}
-                  >
-                    <X size={18} />
-                  </button>
-                </div>
-              )}
-              <div
-                className="reading-scroll"
-                ref={scroll}
-                style={{
-                  "--reading-size": `${prefs.textSize}px`,
-                  "--measure": MEASURES[prefs.width] || MEASURES.medium,
-                }}
-              >
-                <header className="reading-heading" ref={heading}>
-                  <p className="eyebrow">
-                    {t("sectionOf", {
-                      current: chapter + 1,
-                      total: book.chapters.length,
-                    })}
-                  </p>
-                  <h1>{c.title}</h1>
-                </header>
-                <div
-                  className="sentence-virtual"
-                  style={{ height: virtual.getTotalSize() }}
-                >
-                  {virtual.getVirtualItems().map((item) => {
-                    const s = item.index,
-                      id = `${chapter}:${s}`,
-                      isReady = !!book.prepared[id],
-                      current =
-                        ["playing", "paused", "starting"].includes(
-                          playback.status,
-                        ) &&
-                        playback.row?.chapter === chapter &&
-                        playback.row.sentence === s,
-                      marked = book.bookmarks?.includes(id),
-                      isMatch = matchSet.has(s),
-                      currentMatch =
-                        findActive &&
-                        match?.chapter === chapter &&
-                        match.sentence === s;
-                    return (
-                      <div
-                        data-index={s}
-                        ref={virtual.measureElement}
-                        className={`sentence ${current ? "speaking" : ""} ${currentMatch ? "find-current" : ""} ${activeSentence === s ? "active" : ""}`}
-                        key={s}
-                        style={{
-                          transform: `translateY(${item.start - headingHeight}px)`,
-                        }}
-                        data-ready={isReady}
-                        data-sentence={id}
-                        onClick={() => {
-                          if (!getSelection()?.toString()) setActiveSentence(s);
-                        }}
-                      >
-                        <span className="sentence-gutter" aria-hidden="true">
-                          {current ? (
-                            <Volume2 size={14} />
-                          ) : marked ? (
-                            <Bookmark size={13} />
-                          ) : isReady ? (
-                            <span className="ink-dot" />
-                          ) : null}
-                        </span>
-                        <p
-                          className="sentence-text"
-                          aria-current={current ? "true" : undefined}
-                        >
-                          {renderText(sentences[s], isMatch)}
-                        </p>
-                        <div className="sentence-tools">
-                          <button
-                            className="icon-button small"
-                            aria-label={`${t("listenHere")} · ${s + 1}`}
-                            title={t("listenHere")}
-                            onClick={() => listen(chapter, s)}
-                          >
-                            <Play size={15} />
-                          </button>
-                          <button
-                            className={`icon-button small ${marked ? "marked" : ""}`}
-                            aria-label={`${t("bookmark")} · ${s + 1}`}
-                            title={t("bookmark")}
-                            aria-pressed={!!marked}
-                            onClick={() => bookmark(chapter, s)}
-                          >
-                            <Bookmark
-                              size={15}
-                              fill={marked ? "currentColor" : "none"}
-                            />
-                          </button>
-                          <button
-                            className="icon-button small"
-                            aria-label={`${t("editSentence")} · ${s + 1}`}
-                            title={t("editSentence")}
-                            onClick={() => {
-                              setEditor({ chapter, sentence: s });
-                              setEditText(sentences[s]);
-                              setSpeaker(book.characters?.speakers[id] || "");
-                            }}
-                          >
-                            <PenLine size={15} />
-                          </button>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-                <nav className="page-navigation" aria-label={t("chapters")}>
-                  <button
-                    disabled={chapter === 0}
-                    onClick={() => show(chapter - 1)}
-                  >
-                    <ChevronLeft size={16} aria-hidden="true" />
-                    <span>
-                      <small>{t("previousChapter")}</small>
-                      {chapter > 0 && (
-                        <span className="nav-title">
-                          {book.chapters[chapter - 1].title}
-                        </span>
-                      )}
-                    </span>
-                  </button>
-                  <button
-                    disabled={chapter === book.chapters.length - 1}
-                    onClick={() => show(chapter + 1)}
-                  >
-                    <span>
-                      <small>{t("nextChapter")}</small>
-                      {chapter < book.chapters.length - 1 && (
-                        <span className="nav-title">
-                          {book.chapters[chapter + 1].title}
-                        </span>
-                      )}
-                    </span>
-                    <ChevronRight size={16} aria-hidden="true" />
-                  </button>
-                </nav>
-              </div>
-            </div>
-          )}
-          {tab === "explore" && (
-            <div
-              className="panel-scroll explore-panel"
-              role="tabpanel"
-              id="panel-explore"
-              aria-labelledby="tab-explore"
-            >
-              <section className="panel-section">
-                <h2>{t("search")}</h2>
-                <p className="muted">{t("searchNotice")}</p>
-                <label className="search-field">
-                  <Search size={18} aria-hidden="true" />
-                  <span className="sr-only">{t("query")}</span>
-                  <input
-                    ref={searchRef}
-                    type="search"
-                    value={query}
-                    onChange={(e) => setQuery(e.target.value)}
-                    placeholder={t("searchPlaceholder")}
-                    maxLength={500}
-                  />
-                </label>
-                <div className="search-options">
-                  <label>
-                    {t("chapter")}
-                    <select
-                      aria-label={t("chapter")}
-                      value={filter}
-                      onChange={(e) => setFilter(e.target.value)}
-                    >
-                      <option value="">{t("allChapters")}</option>
-                      {book.chapters.map((ch, i) => (
-                        <option key={i} value={i}>
-                          {ch.title}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                </div>
-                <div
-                  className="search-hits"
-                  aria-label={t("searchResults")}
-                  aria-live="polite"
-                  aria-busy={searching}
-                >
-                  {query.trim() &&
-                    (searching ? (
-                      <p className="search-status">
-                        <LoaderCircle
-                          className="spin"
-                          size={16}
-                          aria-hidden="true"
-                        />
-                        {t("searching")}
-                      </p>
-                    ) : hits.length ? (
-                      <p className="search-status">
-                        {t(hits.length === 1 ? "resultOne" : "results", {
-                          n: hits.length > 40 ? "40+" : hits.length,
-                        })}
-                      </p>
-                    ) : (
-                      <p className="no-evidence">{t("noEvidence")}</p>
-                    ))}
-                  {hits.slice(0, 40).map((hit) => (
-                    <article key={hit.citation}>
-                      <div className="hit-heading">
-                        <span className="match-badge">{t(hit.match)}</span>
-                        <small>
-                          {hit.title} · {hit.citation}
-                        </small>
-                      </div>
-                      <p>{highlight(hit.text, hit.matchedTerms)}</p>
-                      {hit.context && (
-                        <small className="muted">{hit.context}</small>
-                      )}
-                      <div className="hit-actions">
-                        <button
-                          className="small"
-                          onClick={() => show(hit.chapter, hit.sentence)}
-                        >
-                          <BookOpen size={15} aria-hidden="true" />
-                          {t("showSource")}
-                        </button>
-                        <button
-                          className="small"
-                          onClick={() => listen(hit.chapter, hit.sentence)}
-                        >
-                          <Play size={15} aria-hidden="true" />
-                          {t("listenHere")}
-                        </button>
-                        <button
-                          className="icon-button small"
-                          aria-label={t("copyCitation")}
-                          title={t("copyCitation")}
-                          onClick={async () => {
-                            try {
-                              await navigator.clipboard.writeText(
-                                `${book.title} · ${hit.citation} · ${book.chapters[hit.chapter].source}\n${hit.text}`,
-                              );
-                              toast(t("copied"));
-                            } catch {
-                              api.setError("clipboardFailed");
-                            }
-                          }}
-                        >
-                          <Copy size={15} />
-                        </button>
-                      </div>
-                    </article>
-                  ))}
-                </div>
-              </section>
-              <section className="panel-section">
-                <h2>{t("structure")}</h2>
-                <p className="muted">{t("structureHelp")}</p>
-                <div className="structure-ribbon" aria-hidden="true">
-                  {book.analysis.sections.map((s) => (
-                    <span
-                      key={s.index}
-                      className={s.kind}
-                      title={s.title}
-                      style={{ flex: Math.max(1, Math.sqrt(s.wordCount)) }}
-                    />
-                  ))}
-                </div>
-                <details className="structure-details">
-                  <summary>
-                    {t("reviewSections", {
-                      n: book.analysis.sections.length,
-                      review: book.analysis.reviewCount,
-                    })}
-                  </summary>
-                  {book.analysis.sections.map((s) => (
-                    <div className="structure-row" key={s.index}>
-                      <div>
-                        <strong>{s.title}</strong>
-                        <small>
-                          {t(s.kind === "chapter" ? "chapterType" : s.kind)} ·{" "}
-                          {t(s.confidence)} · {t(s.reason)}
-                          {s.sourceAnchor && <> · {s.sourceAnchor}</>}
-                        </small>
-                        {s.flags.map((f) => (
-                          <small className="warning" key={f}>
-                            {t(f)}
-                          </small>
-                        ))}
-                      </div>
-                      <button
-                        className="icon-button small"
-                        onClick={() => {
-                          setReview(s.index);
-                          setReviewTitle(s.title);
-                          setReviewKind(s.kind);
-                        }}
-                        aria-label={`${t("editSection")} · ${s.title}`}
-                        title={t("editSection")}
-                      >
-                        <PenLine size={15} />
-                      </button>
-                    </div>
-                  ))}
-                  {book.warnings?.map((w, i) => (
-                    <small className="warning" key={i}>
-                      {t("warnings")} · {w.page ? `${w.page}: ` : ""}
-                      {t(w.text) || w.text}
-                    </small>
-                  ))}
-                </details>
-              </section>
-            </div>
-          )}
-          {tab === "voice" && (
-            <div
-              className="panel-scroll voice-panel"
-              role="tabpanel"
-              id="panel-voice"
-              aria-labelledby="tab-voice"
-            >
-              <section className="panel-section">
-                <h2>{t("voice")}</h2>
-                <p className="muted">{t("voiceHelp")}</p>
-                <div className="form-grid">
-                  <label>
-                    {t("bookLanguage")}
-                    <select
-                      aria-label={t("bookLanguage")}
-                      value={book.language}
-                      onChange={(e) =>
-                        run(() => api.changeLanguage(book.id, e.target.value))
-                      }
-                    >
-                      <option value="en">English</option>
-                      <option value="es">Español</option>
-                    </select>
-                  </label>
-                  <label>
-                    {t("voicePicker")}
-                    <select
-                      aria-label={t("voicePicker")}
-                      value={book.settings.voice}
-                      disabled={!voices.length}
-                      onChange={(e) =>
-                        run(() =>
-                          api.settings(book.id, { voice: e.target.value }),
-                        )
-                      }
-                    >
-                      {!voices.length && (
-                        <option value="">{t("noVoices")}</option>
-                      )}
-                      {voices.map((v) => (
-                        <option key={v.id} value={v.id}>
-                          {voiceLabel(v, prefs.locale, genderLabels)}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label>
-                    {t("buffer")}
-                    <select
-                      value={book.settings.buffer}
-                      onChange={(e) =>
-                        api
-                          .settings(book.id, { buffer: Number(e.target.value) })
-                          .catch((e) => api.setError(e.message))
-                      }
-                    >
-                      {[2, 5, 10, 20, 40].map((n) => (
-                        <option key={n} value={n}>
-                          {n} {t("sentences")}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                </div>
-                <p className="fine-print">{t("bufferHelp")}</p>
-                <p className="notice">{t("narrationPrivacy")}</p>
-                <div className="button-row">
-                  <button
-                    onClick={() =>
-                      run(async () => {
-                        try {
-                          await api.preview(book, undefined, setVoiceLoad);
-                        } finally {
-                          setVoiceLoad(null);
-                        }
-                      })
-                    }
-                    disabled={busy || !voices.length}
-                  >
-                    {busy && voiceLoad ? (
-                      <LoaderCircle
-                        className="spin"
-                        size={16}
-                        aria-hidden="true"
-                      />
-                    ) : (
-                      <Volume2 size={16} aria-hidden="true" />
-                    )}
-                    {t("preview")}
-                  </button>
-                </div>
-                {voiceLoad && (
-                  <div className="inline-progress">
-                    <progress
-                      value={voiceLoad.loaded}
-                      max={voiceLoad.total}
-                      aria-label={t("loadingVoice")}
-                    />
-                    <small className="muted">{t("loadingVoice")}</small>
-                  </div>
-                )}
-              </section>
-              <section className="panel-section casting-panel">
-                <h2>{t("cast")}</h2>
-                <p className="muted">{t("heuristicNotice")}</p>
-                {!book.characters?.characters.length && (
-                  <p className="fine-print">{t("noCharacters")}</p>
-                )}
-                {book.characters?.characters.map((character) => (
-                  <label className="casting-row" key={character.name}>
-                    <span>
-                      <strong>{character.name}</strong>
-                      <small>
-                        {character.count} · {t("inferred")}
-                      </small>
-                    </span>
-                    <select
-                      aria-label={`${t("voicePicker")} · ${character.name}`}
-                      value={book.settings.cast[character.name] || ""}
-                      onChange={(e) => {
-                        // "Narrator's voice" removes the character's own voice.
-                        const cast = { ...book.settings.cast };
-                        if (e.target.value)
-                          cast[character.name] = e.target.value;
-                        else delete cast[character.name];
-                        run(() => api.settings(book.id, { cast }));
-                      }}
-                    >
-                      <option value="">{t("defaultVoice")}</option>
-                      {voices.map((v) => (
-                        <option key={v.id} value={v.id}>
-                          {voiceLabel(v, prefs.locale, genderLabels)}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                ))}
-                <form
-                  className="add-character"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    if (!charName.trim()) return;
-                    run(async () => {
-                      await api.update(book.id, {
-                        characters: {
-                          ...book.characters,
-                          characters: [
-                            ...book.characters.characters.filter(
-                              (c) => c.name !== charName.trim(),
-                            ),
-                            {
-                              name: charName.trim(),
-                              count: 0,
-                              source: "manual review",
-                            },
-                          ],
-                        },
-                      });
-                      setCharName("");
-                    });
-                  }}
-                >
-                  <label>
-                    <span className="sr-only">{t("characterName")}</span>
-                    <input
-                      value={charName}
-                      onChange={(e) => setCharName(e.target.value)}
-                      placeholder={t("characterName")}
-                      maxLength={50}
-                    />
-                  </label>
-                  <button type="submit" disabled={!charName.trim()}>
-                    <Plus size={16} aria-hidden="true" />
-                    {t("addCharacter")}
-                  </button>
-                </form>
-              </section>
-            </div>
-          )}
-        </section>
-        <PlayerPanel
-          book={book}
-          api={api}
-          t={t}
-          playback={playback}
-          preparation={preparation}
-          position={position}
-          compact={compact}
-          voiceReady={voiceReady}
-          rate={prefs.rate}
-          onRate={(rate) => {
-            api.refs.current.player.setRate(rate);
-            setPref("rate", rate);
-          }}
-          onVoice={() => setTab("voice")}
-          listen={listen}
-        />
-      </div>
-      <span className="sr-only" role="status" aria-live="polite">
-        {t(
-          playback.status === "gesture"
-            ? "tapAudio"
-            : playback.status === "idle"
-              ? "ready"
-              : playback.status,
-        )}
-      </span>
-      {editor && (
-        <Modal
-          title={t("editSentence")}
-          closeLabel={t("close")}
-          onClose={() => setEditor(null)}
-        >
-          <p className="muted">
-            {t("editHelp")} {t("splitHelp")}
-          </p>
-          <label>
-            {t("editText")}
-            <textarea
-              rows={7}
-              value={editText}
-              onChange={(e) => setEditText(e.target.value)}
-              maxLength={8000}
+        </div>
+      ) : (
+        <div className="side-panel" {...panel}>
+          {tab === "explore" ? (
+            <Explore
+              {...shared}
+              onListen={(ch, s) => {
+                show(ch, s);
+                listen(ch, s);
+              }}
             />
-          </label>
-          <label>
-            {t("speaker")}
-            <select
-              aria-label={t("speaker")}
-              value={speaker}
-              onChange={(e) => setSpeaker(e.target.value)}
-            >
-              <option value="">{t("narrator")}</option>
-              {book.characters.characters.map((c) => (
-                <option key={c.name} value={c.name}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <div className="button-row modal-actions">
-            <button
-              disabled={busy}
-              onClick={() =>
-                run(async () => {
-                  await api.edit(
-                    book.id,
-                    editor.chapter,
-                    editor.sentence,
-                    editText,
-                    speaker,
-                  );
-                  await api.regenerate(
-                    book.id,
-                    editor.chapter,
-                    editor.sentence,
-                  );
-                  setEditor(null);
-                })
-              }
-            >
-              {t("regenerate")}
-            </button>
-            <button
-              className="primary"
-              disabled={busy || !editText.trim()}
-              onClick={() =>
-                run(async () => {
-                  await api.edit(
-                    book.id,
-                    editor.chapter,
-                    editor.sentence,
-                    editText,
-                    speaker,
-                  );
-                  setEditor(null);
-                  toast(t("sentenceSaved"));
-                })
-              }
-            >
-              {t("save")}
-            </button>
-          </div>
-        </Modal>
+          ) : (
+            <VoicePanel {...shared} voices={voices} locale={prefs.locale} />
+          )}
+        </div>
       )}
-      {review !== null && (
-        <Modal
-          title={t("manual")}
-          closeLabel={t("close")}
-          onClose={() => setReview(null)}
-        >
-          <label>
-            {t("title")}
-            <input
-              value={reviewTitle}
-              onChange={(e) => setReviewTitle(e.target.value)}
-            />
-          </label>
-          <label>
-            {t("sectionKind")}
-            <select
-              aria-label={t("sectionKind")}
-              value={reviewKind}
-              onChange={(e) => setReviewKind(e.target.value)}
-            >
-              {["chapter", "front_matter", "back_matter", "unclassified"].map(
-                (k) => (
-                  <option key={k} value={k}>
-                    {t(k === "chapter" ? "chapterKind" : k)}
-                  </option>
-                ),
-              )}
-            </select>
-          </label>
-          <p className="muted excerpt">
-            {book.analysis.sections[review].excerpt}
-          </p>
-          <div className="button-row modal-actions">
-            <button
-              onClick={() =>
-                run(async () => {
-                  await api.update(book.id, {
-                    startChapter: review,
-                    position: { chapter: review, sentence: 0 },
-                  });
-                  setReview(null);
-                  show(review);
-                })
-              }
-            >
-              {t("setStart")}
-            </button>
-            <button
-              className="primary"
-              onClick={() =>
-                run(async () => {
-                  const updated = applySectionReview(book, review, {
-                    title: reviewTitle,
-                    kind: reviewKind,
-                  });
-                  await api.update(book.id, {
-                    chapters: updated.chapters,
-                    analysis: updated.analysis,
-                  });
-                  setReview(null);
-                  toast(t("sectionSaved"));
-                })
-              }
-            >
-              {t("save")}
-            </button>
-          </div>
-        </Modal>
+      <PlayerBar
+        book={book}
+        api={api}
+        t={t}
+        playback={playback}
+        preparation={preparation}
+        position={position}
+        voiceReady={voices.length > 0}
+        rate={prefs.rate}
+        onRate={(rate) => {
+          api.refs.current.player.setRate(rate);
+          setPref("rate", rate);
+        }}
+        onVoice={() => setTab("voice")}
+        onSeek={seek}
+        onLocate={() => show(position.chapter, position.sentence, "center")}
+      />
+      <span className="sr-only" role="status">
+        {
+          {
+            buffering: t("preparing"),
+            gesture: t("tapAudio"),
+            playing: t("playing"),
+            paused: t("paused"),
+            finished: t("finished"),
+          }[playback.status]
+        }
+      </span>
+      {editing && (
+        <SentenceEditor
+          {...shared}
+          row={editing}
+          onClose={() => setEditing(null)}
+        />
       )}
       {help && (
         <Modal
@@ -1332,23 +553,11 @@ export default function Reader({
           onClose={() => setHelp(false)}
         >
           <dl className="shortcut-list">
-            {[
-              ["Space", "shortcutPlay"],
-              ["/  ·  Ctrl F", "shortcutFind"],
-              ["Enter  ·  Shift Enter", "shortcutFindStep"],
-              ["J  ·  K", "shortcutSentence"],
-              ["←  ·  →", "shortcutSeek"],
-              ["F", "shortcutFocus"],
-              ["Esc", "shortcutEscape"],
-              ["?", "shortcutHelp"],
-            ].map(([keys, label]) => (
+            {SHORTCUTS.map(([keys, label]) => (
               <div key={label}>
                 <dt>
-                  {keys.split("  ·  ").map((k, i) => (
-                    <span key={k}>
-                      {i > 0 && " / "}
-                      <kbd>{k}</kbd>
-                    </span>
+                  {keys.map((key) => (
+                    <kbd key={key}>{key}</kbd>
                   ))}
                 </dt>
                 <dd>{t(label)}</dd>
@@ -1360,14 +569,4 @@ export default function Reader({
       )}
     </main>
   );
-}
-function highlight(text, terms) {
-  if (!terms?.length) return text;
-  const pattern = new RegExp(
-    `(${terms.map((s) => s.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&")).join("|")})`,
-    "giu",
-  );
-  return text
-    .split(pattern)
-    .map((part, i) => (i % 2 ? <mark key={i}>{part}</mark> : part));
 }

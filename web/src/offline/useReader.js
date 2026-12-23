@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { LibraryStore, rowAt, rowById } from "./library";
-import { AssetManager } from "./assets";
+import { AssetManager, removeOldAssets } from "./assets";
 import { LocalEngine, VOICES, defaultVoice, modelFor } from "./engines";
 import {
   RenderQueue,
@@ -13,6 +13,8 @@ import { encodeWav } from "./audio";
 import { AudioPlayer } from "./player";
 import { detectCharacters } from "./knowledge";
 import { analyzeSections } from "../browser/analysis";
+import { shiftParagraphs } from "../browser/paragraphs";
+import { errorCode } from "./format";
 import { voicesFor } from "./voices";
 
 export function useReader() {
@@ -63,7 +65,7 @@ export function useReader() {
         if (!active) return;
         setPreparation(state);
         sync();
-        player.notifyReady().catch((e) => showError(e.message));
+        player.notifyReady().catch((e) => showError(errorCode(e)));
       },
     });
     refs.current = { store, assets, engine, player, queue };
@@ -73,11 +75,12 @@ export function useReader() {
         if (active) {
           sync();
           setLoading(false);
+          removeOldAssets().catch(() => {});
         } else store.dispose();
       })
       .catch((e) => {
         if (active) {
-          showError(e.message);
+          showError(errorCode(e));
           setLoading(false);
         }
       });
@@ -306,21 +309,25 @@ export function useReader() {
       await update(id, { settings: { ...book.settings, voice } });
     await refs.current.player.start(id, chapter, sentence);
     refs.current.queue.prepare(id, chapter, sentence).catch((e) => {
-      showError(e.message);
+      showError(errorCode(e));
       // Without new audio the player would wait forever.
       if (refs.current.player.state?.status === "buffering")
         refs.current.player.pause();
     });
   }
   function togglePlayback(book) {
-    if (playback.bookId === book.id && playback.status === "playing")
-      refs.current.player.pause();
-    else if (
-      playback.bookId === book.id &&
-      ["paused", "gesture"].includes(playback.status)
-    )
-      refs.current.player.resume();
-    else listen(book.id, book.position.chapter, book.position.sentence);
+    const { player } = refs.current,
+      status = playback.bookId === book.id ? playback.status : "idle",
+      paused = ["paused", "gesture"].includes(status);
+    if (["playing", "starting", "buffering"].includes(status)) player.pause();
+    else if (paused && player.url) player.resume();
+    else {
+      // Without a loaded sentence, listening again also restarts preparation,
+      // which may have been paused or have failed.
+      const { chapter, sentence } =
+        (paused && playback.target) || book.position;
+      listen(book.id, chapter, sentence).catch((e) => showError(errorCode(e)));
+    }
   }
   async function preview(book, voice = narrationVoice(book), onProgress) {
     showError(null);
@@ -359,7 +366,7 @@ export function useReader() {
         refs.current.store
           .purge(id)
           .then(sync)
-          .catch((e) => showError(e.message)),
+          .catch((e) => showError(errorCode(e))),
       8000,
     );
   }
@@ -385,6 +392,7 @@ export function useReader() {
               ...lines,
               ...c.sentences.slice(sentence + 1),
             ],
+            paragraphs: shiftParagraphs(c.paragraphs, sentence, lines.length),
           }
         : c,
     );

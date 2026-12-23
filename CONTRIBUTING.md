@@ -12,7 +12,7 @@ Hosted-backend files are archived in `legacy/hosted-backend/`.
 ## Development
 
 Use Python 3.12 and Node 22.13.1 (see `.python-version` and `.nvmrc`). Install the
-native prerequisites listed in [README setup](README.md#setup), then run:
+native prerequisites listed in [Python power mode](docs/python-power-mode.md), then run:
 
 ```sh
 scripts/setup.sh

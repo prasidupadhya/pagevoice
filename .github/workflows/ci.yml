@@ -8,8 +8,8 @@ jobs:
   python:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
           cache: pip
@@ -23,8 +23,8 @@ jobs:
   web:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: '22.13.1'
           cache: npm
@@ -35,12 +35,35 @@ jobs:
       - run: npm --prefix web test
       - run: npm --prefix web run build
       - run: npm audit --prefix web --audit-level=low
+  browser:
+    # The tests that need no voice; browser-evidence.yml runs all of them.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22.13.1'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci --prefix web
+      - run: npm --prefix web exec -- playwright install --with-deps chromium
+      - run: npm --prefix web run build
+      - run: node web/scripts/cache-e2e-models.mjs ocr
+      - run: npm --prefix web run test:e2e -- offline-reader parser-ui playback scanned ui-a11y
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: browser-test-results
+          path: web/test-results
   python-audit:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
       - run: python -m pip install pip-audit==2.10.1
-      - run: pip-audit -r requirements-core.lock --no-deps --disable-pip
+      # CVE-2026-137940 is in Pillow's ImageMath, which PageVoice does not use, and
+      # has no fixed release yet. Remove the exception when there is one.
+      - run: pip-audit -r requirements-core.lock --no-deps --disable-pip --ignore-vuln CVE-2026-137940

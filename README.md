@@ -1,22 +1,27 @@
 # PageVoice
 
 PageVoice is an open-source web app for reading and listening to PDFs and EPUBs.
-It runs in the browser, keeps your documents on your device, and keeps working offline
-after you download a voice once.
+It runs in the browser, reads aloud with a natural voice on your own device, and works
+offline after the first listen. Nothing is uploaded.
 
 | | |
 | --- | --- |
-| Website | <https://pagevoice.tech> (app at <https://pagevoice.tech/app/>) |
+| Website | <https://www.pagevoice.tech> (app at <https://www.pagevoice.tech/app/>) |
 | Status | Open beta |
 | Contact | [support@pagevoice.tech](mailto:support@pagevoice.tech) |
 | Source code | This repository, MIT licensed (see [License](#license)) |
 
-![The PageVoice reader with a chapter open, the contents list on the left and the audio player on the right](web/public/screenshots/reader-desktop.jpg)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="web/public/screenshots/reader-desktop-dark.jpg" />
+  <img src="web/public/screenshots/reader-desktop.jpg" alt="The PageVoice reader: contents on the left, a page with the spoken sentence highlighted, and the player along the bottom" />
+</picture>
 
 ## Where to look
 
 - **The product:** [`web/`](web/), a static site and reader app with its own tests.
-- **Roadmap, including the planned Claude layer:** [`docs/roadmap.md`](docs/roadmap.md).
+- **Documentation:** [`docs/`](docs/index.md), with the [voices](docs/voices.md), the
+  [design](docs/design.md) and the [roadmap](docs/roadmap.md), including the planned
+  Claude layer.
 - **Optional Python tool** (command line and local API, not used by the website):
   `pagevoice/`, `rag/`, `tests/`, `pyproject.toml`, `Dockerfile`. Some of these must stay
   at the root for packaging and CI.
@@ -51,12 +56,11 @@ PageVoice tries to do both in one place, without sending the document anywhere.
 
 - Import EPUB files and PDFs, including scanned PDFs: text recognition runs in the
   browser and is fetched automatically the first time it is needed.
-- Read with contents, bookmarks, search within the book, themes, text size and line
-  width, and focus mode.
-- Listen with voices that run on your device: Kokoro for English and Spanish, Piper for Spanish,
-  with female and male voices in both languages.
-  Playback speed from 0.5× to 2×, a sleep timer, and the sentence being spoken is
-  highlighted.
+- Read with contents, bookmarks, search within the book, focus mode, and a choice of
+  theme, typeface, text size and line width.
+- Listen with twelve voices that run on your device: nine in English (US and UK) and
+  three in Spanish. Speed from 0.5× to 2×, a sleep timer, and the sentence being spoken
+  is highlighted.
 - Search the whole book by keyword. Each result shows its section and sentence.
 - Keep a library in the browser, with reading progress, and back it up or restore it
   as a ZIP file.
@@ -99,14 +103,15 @@ What this does not guarantee:
 
 ## Limitations
 
-- **Open beta.** Automated browser tests pass in Chromium, and most pass in Firefox.
-  Safari (WebKit) support is partial: offline reloads and some large downloads are not
-  verified there. See [static verification](docs/static-verification.md) for the
-  detailed test record.
-- **First listen needs a connection.** The voice is fetched once (about 120 MB for
-  English, 96–138 MB for Spanish depending on the voice), then narration works offline.
-- **Speed.** Narration runs on your CPU. Fast devices narrate faster than playback;
-  slower ones pause to prepare. A larger buffer in **Voice & cast** helps.
+- **Open beta.** The browser tests, including narration in both languages and
+  offline use, pass in Chromium and in WebKit, the engine of Safari. In Firefox, two
+  offline checks need the network simulation the test tool lacks there; they were run
+  separately and pass. Phones and tablets have not been tested.
+- **First listen needs a connection.** The voice is fetched once (about 72 MB for
+  English, 111 to 127 MB for Spanish), then narration works offline.
+- **Speed.** Narration runs on your processor. Recent computers narrate faster than
+  playback; slower devices pause to prepare. Starting after more sentences, in
+  **Voice & cast**, helps.
 - **Accuracy.** Language detection, OCR, dialogue attribution and section detection
   can be wrong. The app shows these results so you can correct them.
 - **Languages.** Narration is set up for English and Spanish text.
@@ -142,7 +147,7 @@ web/                      The product: static site and reader application (React
 pagevoice/, rag/          Optional Python command-line and server tool ("power mode")
 tests/                    Tests for the Python package (run by CI)
 scripts/                  Setup and maintenance scripts for the Python package
-docs/                     Documentation, including the roadmap and verification records
+docs/                     Documentation
 legacy/hosted-backend/    Archived Docker/PocketBase experiment. Not used by the website.
 vercel.json               Static hosting configuration for the website
 ```
@@ -153,20 +158,23 @@ vercel.json               Static hosting configuration for the website
 
 - Library with covers, author, format, page or section count, reading progress and
   last-opened time; sort, filter and "Continue reading"
-- Paper, light and night themes; text size (16–32 px) and line width settings
-- Contents drawer, previous/next section, bookmarks, focus mode
+- Light, paper and night themes; two typefaces, text size and line width
+- Paragraphs as in the book, contents, previous/next section, bookmarks, focus mode
 - Find in book (`/` or `Ctrl`/`⌘ F`): case- and accent-insensitive, highlights every
   match, `Enter`/`Shift Enter` to step through results
 - Reading position is saved while you scroll or listen
 
 **Listening**
 
-- On-device voices: Kokoro-82M (8 English voices, US and UK; Spanish: Dora, female, and
-  Alex, male) and Piper (Spanish: Dave, male, and Sharvard, female and male). Each
-  book keeps its own voice choice; characters can get their own voices.
+- English: Hadley (default), Harper, Everly, Easton, Trevor, Bryony, Imogen, Hugh and
+  Edwin. Spanish: Dora (default), Alex and Sharvard. Each has a sample to play, each
+  book keeps its own choice, and characters can get their own voices.
+  [How they were chosen](docs/voices.md).
 - The sentence being spoken is highlighted and scrolled into view
 - Play/pause, previous/next sentence, playback speed 0.5–2×, sleep timer, media keys
-- Audio is prepared ahead of the listening position; the buffer size is adjustable
+- The whole book on one line: every section, the listening position, and the audio that
+  is ready
+- Audio is prepared ahead of the listening position
 
 **Search and structure**
 
@@ -180,10 +188,11 @@ vercel.json               Static hosting configuration for the website
 **Accessibility**
 
 - Keyboard operable throughout, with visible focus and documented shortcuts
-  (`Space`, `/`, `J`/`K`, `←`/`→`, `F`, `Esc`, `?`)
+  (`Space`, `/`, `J`/`K`, `F`, `Esc`, `?`)
 - Semantic landmarks, labelled controls, tab/tabpanel semantics and live status
   regions; dialogs use native `<dialog>` with focus return
-- The spoken sentence is marked by an inset bar and an icon as well as colour
+- The spoken sentence is underlined as well as coloured
+- Atkinson Hyperlegible, a typeface drawn for readers with low vision
 - `prefers-reduced-motion` and `prefers-color-scheme` are respected
 - Interface in English and Spanish, independent of the document's language
 
@@ -192,7 +201,7 @@ vercel.json               Static hosting configuration for the website
 | Format | Notes |
 | --- | --- |
 | EPUB 2 / 3 | Chapters, metadata and cover. DRM-protected or encrypted books are rejected. |
-| PDF with a text layer | Sections from bookmarks and headings; repeated headers, footers and page numbers are removed and listed as review notes. |
+| PDF with a text layer | Sections from bookmarks and headings. Two-column pages are read one column at a time. Repeated headers, footers, page numbers and sideways margin text are removed and listed as review notes. |
 | Scanned PDF | Read with Tesseract OCR (English + Spanish), fetched automatically the first time. Multi-column or damaged scans may not be reconstructed well. |
 
 Files up to 100 MB. Language (English or Spanish) is detected automatically and can be
@@ -212,15 +221,15 @@ web/
   src/browser/        Parsing (pdf.js, xmldom), sentences, language detection,
                       section analysis, keyword search
   src/offline/        Storage, model assets, voice engine, playback, workers
-  src/offline/tts/    Kokoro and Piper adapters; eSpeak NG phonemizer
+  src/offline/tts/    Phonon, Kokoro and Piper voices; eSpeak NG phonemizer; text rules
   src/styles/         Design tokens shared by the app and the introduction page
 ```
 
 - **React 19 + Vite 8.** The reader route is code-split; the startup bundle holds the
   library and shell only.
-- **Narration.** `engine.worker` runs Kokoro (through kokoro-js and Transformers.js) or
-  Piper (ONNX Runtime Web with the eSpeak NG phonemizer) on WebAssembly, one sentence at
-  a time. Each sentence is stored as a WAV file.
+- **Narration.** `engine.worker` runs Phonon (its own WebAssembly runtime), or Kokoro and
+  Piper (ONNX Runtime Web with the eSpeak NG phonemizer), one sentence at a time. Each
+  sentence is stored as a WAV file.
 - **Web Workers** do the heavy local work: `reader.worker` (parsing, OCR, analysis,
   search index), `engine.worker` (narration) and `search.worker`.
 - **Storage.** IndexedDB holds documents, analysis, preferences and audio bytes or
@@ -253,11 +262,10 @@ scanned PDF. There is no separate download step. Sizes are decimal MB for a cold
 
 | Model | First fetch | License / limitation |
 | --- | ---: | --- |
-| Kokoro English voices | 119.2 MB | Apache-2.0; 8-bit quantized, CPU (WebAssembly) |
-| Kokoro Spanish voices (Dora, Alex) | 138.1 MB | Shares the Kokoro model with English; adds the eSpeak NG Spanish data |
-| Piper Spanish voice (Dave) | 96.3 MB | MIT weights, CC0 data; GPL-3.0 phonemizer |
-| Piper Sharvard voices | +76.7 MB | MIT weights, CC-BY-3.0 data; fetched only if chosen |
-| English + Spanish OCR | 25.4 MB | Apache-2.0. Needed only for scanned PDFs |
+| English voices (Phonon 31M) | 72 MB | Apache-2.0 |
+| Spanish voices Dora and Alex (Kokoro 82M) | 127 MB | Apache-2.0; GPL-3.0 phonemizer |
+| Spanish voice Sharvard (Piper) | 111 MB | MIT weights, CC BY 3.0 speech data; GPL-3.0 phonemizer |
+| English + Spanish OCR | 25 MB | Apache-2.0. Needed only for scanned PDFs |
 
 Full credits and licenses are in **Privacy & credits** in the app,
 [web/LICENSES](web/LICENSES) and `/licenses/credits.html`. The original PageVoice code
@@ -296,18 +304,13 @@ The build copies pinned runtimes into static files and does not download model w
 
 `vercel.json` deploys the build from the repository root (Node 22, install
 `npm ci --prefix web`, build `npm --prefix web run build`, output `web/dist`). It sets security
-headers (CSP, HSTS, `nosniff`, frame denial, permissions policy), long-term caching
+headers (CSP, HSTS, `nosniff`, frame denial, permissions policy, and the isolation that
+lets the Spanish voices use several threads), long-term caching
 for hashed assets, revalidation for HTML and the service worker, and serves
 `404.html` for unknown paths.
 
-**Known issue.** At the time of writing, `pagevoice.tech` redirects to
-`https://www.pagevoice.tech`, so the canonical links point to an address that
-redirects. Choose one primary host in the Vercel domain settings, make the other
-redirect to it, and update the canonical links to match. See
-[static deployment](docs/static-deployment.md).
-
-The hosted backend that appears in older notes (Docker, PocketBase, Caddy) is archived
-in [`legacy/hosted-backend`](legacy/hosted-backend/README.md). The website does not use it.
+The main address is `www.pagevoice.tech`; `pagevoice.tech` redirects to it.
+See [static deployment](docs/static-deployment.md).
 
 ## Testing
 
@@ -318,19 +321,21 @@ npm --prefix web run format:check
 npm --prefix web run build
 # Browser tests. The first command caches pinned model files (voices included) and
 # checks their hashes; files over 20 MB are fetched from Hugging Face during the test.
-node web/scripts/cache-e2e-models.mjs kokoro ocr
+node web/scripts/cache-e2e-models.mjs
 npm --prefix web run test:e2e
+# Without voice files, as CI runs them on every push:
+npm --prefix web run test:e2e -- offline-reader parser-ui playback scanned ui-a11y
 ```
 
 `web/scripts/capture-screenshots.mjs` regenerates the introduction-page screenshots and
-social image from the real app. Earlier verification reports are in
-[docs](docs/static-verification.md). No word-accuracy or subjective speech-quality
-benchmark has been performed.
+social image from the real app. The voice measurements are in
+[docs/voices.md](docs/voices.md).
 
 ## Limits
 
 CPU narration may prepare slower than real time; browsers can suspend background
-tabs, and a closed tab stops preparing. Backup import caps uncompressed data at 512 MB. Optional analysis caps 12,000 passage
+tabs, and a closed tab stops preparing. Backups are
+limited to 512 MB: audio that does not fit is left out and can be generated again. Optional analysis caps 12,000 passage
 windows. OCR, dialogue attribution, language detection and section classification can
 need correction. Highlighting follows sentences, not individual words.
 

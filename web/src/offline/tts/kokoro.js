@@ -1,61 +1,64 @@
 import { boundedSynthesis } from "./bounded";
 import { espeak } from "./espeak";
-// Kokoro-82M (Apache-2.0), quantized to 8 bits, on the ONNX Runtime WebAssembly
-// backend. kokoro-js supplies the English text normalization and phonemizer.
-// Spanish voices (e…) read eSpeak NG's Spanish phonemes, as Kokoro itself
-// does; kokoro-js's own phonemizer only carries English.
+import { openModel, runtime, voiceFile } from "./ort";
+// Kokoro-82M (Apache-2.0), quantized to 8 bits, reads Spanish from eSpeak NG's
+// phonemes, as it was trained.
+const RATE = 24000,
+  STYLE = 256,
+  LIMIT = 510;
 
-/** Spanish text as Kokoro phonemes, from eSpeak NG as Kokoro was trained. */
-export async function spanishPhonemes(text) {
-  const lines = (await espeak())(text, "es");
-  return (
-    lines
-      .map((line) => (line.phonemes || []).join(""))
-      .join(" ")
-      // Kokoro's vocabulary writes these affricates as single symbols.
-      .replace(/tʃ/gu, "ʧ")
-      .replace(/dʒ/gu, "ʤ")
-      .trim()
-  );
-}
+/** eSpeak NG phonemes in Kokoro's alphabet, which writes affricates as one symbol. */
+export const kokoroPhonemes = (lines) =>
+  lines
+    .map((line) => (line.phonemes || []).join(""))
+    .join(" ")
+    .replace(/tʃ/gu, "ʧ")
+    .replace(/dʒ/gu, "ʤ")
+    .trim();
+
 export async function createAdapter() {
-  const { env } = await import("@huggingface/transformers");
-  env.allowLocalModels = false;
-  env.useBrowserCache = false;
-  env.backends.onnx.wasm.numThreads = 1;
-  env.backends.onnx.wasm.proxy = false;
-  env.backends.onnx.wasm.wasmPaths = "/runtime/transformers/";
-  const { KokoroTTS } = await import("kokoro-js");
-  const model = await KokoroTTS.from_pretrained(
-    "onnx-community/Kokoro-82M-v1.0-ONNX",
-    { device: "wasm", dtype: "q8" },
-  );
-  // kokoro-js silently truncates long input. Keep its phonemizer, but reject an
-  // oversize token sequence so the sentence is split instead of cut short.
-  model.tokenizer = new Proxy(model.tokenizer, {
-    apply(target, self, [phonemes, options]) {
-      const result = Reflect.apply(target, self, [
-        phonemes,
-        { ...options, truncation: false },
-      ]);
-      if (result.input_ids.dims.at(-1) > 512) throw Error("tokenLimit");
-      return result;
-    },
-  });
+  const [ort, phonemize, session, vocab] = await Promise.all([
+    runtime(),
+    espeak(),
+    openModel("kokoro", ".onnx"),
+    voiceFile("kokoro", "tokenizer.json")
+      .then((r) => r.json())
+      .then((tokenizer) => tokenizer.model.vocab),
+  ]);
+  const styles = new Map();
+  async function style(voice, tokens) {
+    if (!styles.has(voice))
+      styles.set(
+        voice,
+        new Float32Array(
+          await (await voiceFile("kokoro", `${voice}.bin`)).arrayBuffer(),
+        ),
+      );
+    // A voice has one style for each input length.
+    return styles.get(voice).slice(tokens * STYLE, (tokens + 1) * STYLE);
+  }
   return {
-    sampleRate: 24000,
     async synthesize({ text, voice }) {
-      const generate = voice.startsWith("e")
-        ? async (part) => {
-            const { input_ids } = model.tokenizer(await spanishPhonemes(part));
-            return (await model.generate_from_ids(input_ids, { voice })).audio;
-          }
-        : async (part) => (await model.generate(part, { voice })).audio;
-      const samples = await boundedSynthesis(text, generate);
-      return { samples, sampleRate: 24000 };
+      const samples = await boundedSynthesis(text, async (part) => {
+        const ids = [...kokoroPhonemes(phonemize(part, "es"))]
+          .map((symbol) => vocab[symbol])
+          .filter((id) => id !== undefined);
+        if (!ids.length) throw Error("phonemizerFailed");
+        // Longer input would be cut short; split the sentence instead.
+        if (ids.length >= LIMIT) throw Error("tokenLimit");
+        const input = BigInt64Array.from([0, ...ids, 0], BigInt);
+        const { waveform } = await session.run({
+          input_ids: new ort.Tensor("int64", input, [1, input.length]),
+          style: new ort.Tensor("float32", await style(voice, ids.length), [
+            1,
+            STYLE,
+          ]),
+          speed: new ort.Tensor("float32", Float32Array.of(1), [1]),
+        });
+        return Float32Array.from(waveform.data);
+      });
+      return { samples, sampleRate: RATE };
     },
-    async dispose() {
-      await model.model.dispose();
-    },
+    dispose: () => session.release(),
   };
 }
