@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { LoaderCircle, Plus, Volume2 } from "lucide-react";
 import { voiceLabel } from "../offline/voices";
 import { errorCode } from "../offline/format";
@@ -14,6 +14,9 @@ export default function VoicePanel({
 }) {
   const [sample, setSample] = useState(null),
     [name, setName] = useState("");
+  // A sample ends with the page it belongs to.
+  const { refs } = api;
+  useEffect(() => () => refs.current.player?.stopPreview(), [refs]);
   const genders = { male: t("voiceMale"), female: t("voiceFemale") },
     characters = book.characters?.characters || [];
   const preview = (voice) =>

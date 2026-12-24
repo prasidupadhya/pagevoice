@@ -26,8 +26,7 @@ export function useReader() {
     [preparation, setPreparation] = useState({ status: "idle" }),
     [playback, setPlayback] = useState({ status: "idle" });
   const refs = useRef({}),
-    lastFile = useRef(null),
-    previewURL = useRef(null);
+    lastFile = useRef(null);
   const sync = () => setBooks(refs.current.store.list());
   // Errors not tied to an imported file clear the file name shown with them.
   const showError = (value) => {
@@ -86,11 +85,9 @@ export function useReader() {
       });
     const unload = ({ persisted }) => {
       player.pause();
-      refs.current.previewAudio?.pause();
       if (!persisted) {
         store.dispose();
         queue.dispose();
-        URL.revokeObjectURL(previewURL.current);
       }
     };
     window.addEventListener("pagehide", unload);
@@ -99,9 +96,7 @@ export function useReader() {
       refs.current.parser?.terminate();
       queue.dispose();
       player.dispose();
-      refs.current.previewAudio?.pause();
       store.dispose();
-      URL.revokeObjectURL(previewURL.current);
       window.removeEventListener("pagehide", unload);
     };
   }, []);
@@ -331,32 +326,20 @@ export function useReader() {
   }
   async function preview(book, voice = narrationVoice(book), onProgress) {
     showError(null);
-    stopPlayback();
     if (!voice) throw Error("noVoicesForLanguage");
-    await loadVoiceFiles(refs.current.assets, [modelFor(voice)], onProgress);
     const text =
       book.language === "es"
         ? "Una habitación tranquila, un libro abierto y una voz que te acompaña."
         : "A quiet room, an open book, and a voice that keeps you company.";
-    const result = await refs.current.engine.synthesize({ text, voice });
-    refs.current.previewAudio?.pause();
-    URL.revokeObjectURL(previewURL.current);
-    previewURL.current = URL.createObjectURL(
-      encodeWav(result.samples, result.sampleRate),
-    );
-    const audio = new Audio(previewURL.current);
-    audio.playbackRate = refs.current.player.rate;
-    refs.current.previewAudio = audio;
-    audio.onended = () => {
-      URL.revokeObjectURL(previewURL.current);
-      previewURL.current = null;
-    };
-    await audio.play();
+    await refs.current.player.preview(async () => {
+      await loadVoiceFiles(refs.current.assets, [modelFor(voice)], onProgress);
+      const result = await refs.current.engine.synthesize({ text, voice });
+      return encodeWav(result.samples, result.sampleRate);
+    });
   }
   async function remove(id) {
     refs.current.queue.stop(id);
     if (playback.bookId === id) stopPlayback();
-    refs.current.previewAudio?.pause();
     await refs.current.store.softDelete(id);
     sync();
     setTimeout(
