@@ -54,6 +54,25 @@ export class AudioPlayer {
     }
     await this.playRow(chapter, sentence);
   }
+  /** Plays a voice sample in place of the book: one media element cannot play
+   * both. A sample still being made is dropped when anything else happens. */
+  async preview(make) {
+    this.stop();
+    const generation = this.generation,
+      blob = await make();
+    if (generation !== this.generation) return;
+    this.url = URL.createObjectURL(blob);
+    this.audio.src = this.url;
+    this.audio.playbackRate = this.rate;
+    try {
+      await this.audio.play();
+    } catch (error) {
+      if (generation === this.generation) throw error;
+    }
+  }
+  stopPreview() {
+    if (!this.bookId) this.stop();
+  }
   async notifyReady() {
     if (this.notifying) return;
     if (this.state?.status !== "buffering") return;

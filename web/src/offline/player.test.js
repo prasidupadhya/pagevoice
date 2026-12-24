@@ -36,7 +36,7 @@ function setup() {
     duration: 2,
   };
   const store = {
-    get: () => book,
+    get: (id) => (id === book.id ? book : undefined),
     getAudio: async () => new Blob(["audio"]),
     update: async (_id, patch) => Object.assign(book, patch),
   };
@@ -127,4 +127,39 @@ it("time updates are reported apart from state changes", async () => {
   expect(states.at(-1)).toBe(true);
   player.pause();
   expect(states.at(-1)).toBe(false);
+});
+it("never plays a voice sample and the book together", async () => {
+  const { book, audio, player } = setup();
+  book.settings.buffer = 1;
+  book.prepared["0:0"] = { key: "audio" };
+  const sample = async () => new Blob(["sample"]);
+
+  // The sample uses the book's own media element, and stops the book.
+  await player.start("b", 0, 0);
+  await player.preview(sample);
+  expect(audio.play).toHaveBeenCalledTimes(2);
+  expect(player.state.status).toBe("idle");
+  // Its end does not move the book on.
+  await audio.onended();
+  expect(audio.play).toHaveBeenCalledTimes(2);
+
+  // A sample still being made is dropped once the book is played.
+  let made;
+  const pending = player.preview(() => new Promise((r) => (made = r)));
+  await player.start("b", 0, 0);
+  expect(audio.play).toHaveBeenCalledTimes(3);
+  made(await sample());
+  await pending;
+  expect(audio.play).toHaveBeenCalledTimes(3);
+  expect(player.state.status).toBe("playing");
+
+  // Leaving the voices ends a sample but not the book.
+  player.stopPreview();
+  expect(player.state.status).toBe("playing");
+  const left = player.preview(() => new Promise((r) => (made = r)));
+  player.stopPreview();
+  made(await sample());
+  await left;
+  expect(audio.play).toHaveBeenCalledTimes(3);
+  player.dispose();
 });
