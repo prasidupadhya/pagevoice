@@ -18,7 +18,6 @@ const ESPEAK = {
   de: "de",
   it: "it",
   pt: "pt-br",
-  ru: "ru",
   hi: "hi",
 };
 
@@ -42,9 +41,8 @@ export const kittenPhonemes = (lines, language) =>
     .join(" ")
     .normalize("NFD")
     .replace(/c\u0327/gu, "ç")
-    // Russian sounds the model knows by their nearest neighbour.
+    // Hindi "ळ", which the model does not know, by its nearest neighbour.
     .replace(/ɭ/gu, "l")
-    .replace(/ɵ/gu, "ø")
     .replace(/aɪ|aʊ|dʒ|eɪ|oʊ|əʊ|tʃ|ɔɪ|dz|ts/gu, (pair) =>
       // French says "trente-six" with two sounds.
       language === "fr" && /[sz]$/u.test(pair) ? pair : SYMBOLS[pair],

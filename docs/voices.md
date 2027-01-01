@@ -12,7 +12,6 @@ once and checked against pinned hashes. This page records why these voices were 
 | German | Mia | Lukas, Anna, Paul | Kitten TTS 2 Nano | 53 MB |
 | Italian | Francesca | Giorgio, Alessandro, Davide | Kitten TTS 2 Nano | 53 MB |
 | Portuguese (Brazil) | Larissa | Juliana, Caio, Gustavo | Kitten TTS 2 Nano | 53 MB |
-| Russian | Olga | Alexei, Tatiana, Sergei | Kitten TTS 2 Nano | 53 MB |
 | Hindi | Ananya | Vikram, Priya, Arjun | Kitten TTS 2 Nano | 53 MB |
 | Nepali | Juneli | Sagar | [Juneli](https://github.com/EigenOrbitLLC/nepali-voice) by EigenOrbit LLC, CC BY 4.0 | 47 MB |
 
@@ -56,13 +55,12 @@ differences between scores mean little.
 | Kitten Mia, Lukas, Anna, Paul | German | 4.25, 3.97, 3.90, 3.58 | 1.9 each | Offered |
 | Kitten Francesca, Giorgio, Alessandro, Davide | Italian | 4.19, 3.79, 3.77, 3.62 | 1.9, 1.9, 2.9, 2.9 | Offered |
 | Kitten Larissa, Juliana, Caio, Gustavo | Portuguese | 4.21, 4.13, 3.98, 3.42 | about 4.2 | Offered |
-| Kitten Olga, Alexei, Tatiana, Sergei | Russian | 3.84, 3.75, 3.73, 3.38 | 9.0, 9.0 (first two) | Offered |
 | Kitten Ananya, Vikram, Arjun, Priya | Hindi | 4.10, 3.50, 3.36, 3.03 | 7.9, 9.3 (first two) | Offered |
 | Juneli, Sagar | Nepali | 2.60, 2.69 | see below | Offered |
 
 In Spanish, French, German, Italian and Portuguese, all the errors above 1% are numbers
-that the transcriber writes as digits ("vingt-trois", 23). In Russian and Hindi, part is
-spelling (ё and е, nuqta) and part is single words misheard.
+that the transcriber writes as digits ("vingt-trois", 23). In Hindi, part is
+spelling (nuqta) and part is single words misheard.
 
 ### Nepali
 
@@ -104,8 +102,8 @@ Phonon 31M (1105) also ranks above Kokoro (1060) for English.
 
 `web/src/offline/tts/spoken.js` rewrites only what a voice would read wrongly: Roman
 numerals, web addresses, citation marks such as `[41, 44]`, and, outside English,
-abbreviations, dates, grouped digits and ellipses. Numbers in Russian
-and Hindi are written in words, because eSpeak NG runs their parts together. `nepali.js`
+abbreviations, dates, grouped digits and ellipses. Numbers in Hindi
+are written in words, because eSpeak NG runs their parts together. `nepali.js`
 does all this for Nepali, and writes English words in Nepali letters. The words a reader added under
 **Pronunciation** are replaced first. The text on the page never changes.
 

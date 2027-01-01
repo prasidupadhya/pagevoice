@@ -78,14 +78,6 @@ const FRONT = new Set([
   "sumário",
   "sobre o autor",
   "sobre a autora",
-  "предисловие",
-  "введение",
-  "от автора",
-  "об авторе",
-  "благодарности",
-  "посвящение",
-  "содержание",
-  "оглавление",
   "विषय-सूची",
   "लेखक के बारे में",
   "भूमिका",
@@ -135,13 +127,6 @@ const BACK = new Set([
   "posfácio",
   "referências",
   "glossário",
-  "послесловие",
-  "примечания",
-  "приложение",
-  "библиография",
-  "список литературы",
-  "глоссарий",
-  "указатель",
   "संदर्भ",
   "शब्दावली",
   "परिशिष्ट",
@@ -152,10 +137,10 @@ const BACK = new Set([
   "अनुक्रमणिका",
 ]);
 // Folded words, so without accents. German also writes "Erstes Kapitel", and
-// so do Russian, Hindi and Nepali. \b knows only the Latin letters.
+// so do Hindi and Nepali. \b knows only the Latin letters.
 export const CHAPTER =
-  "chapter|cap[ií]tulo|chapitre|kapitel|capitolo|глава|अध्याय|परिच्छेद";
-export const PART = "part|parte|partie|teil|часть|भाग|खंड|खण्ड";
+  "chapter|cap[ií]tulo|chapitre|kapitel|capitolo|अध्याय|परिच्छेद";
+export const PART = "part|parte|partie|teil|भाग|खंड|खण्ड";
 export const END = "(?![\\p{L}\\p{M}\\p{N}])";
 
 export function fold(value) {
@@ -188,7 +173,7 @@ export function titleKind(title) {
   if (startsWithKeyword(BACK)) return "back_matter";
   if (
     new RegExp(
-      `^(?:${CHAPTER}|${PART})\\s+\\S|^\\S+ (?:kapitel|teil|глава|часть|अध्याय|परिच्छेद|भाग|खंड|खण्ड)${END}`,
+      `^(?:${CHAPTER}|${PART})\\s+\\S|^\\S+ (?:kapitel|teil|अध्याय|परिच्छेद|भाग|खंड|खण्ड)${END}`,
       "u",
     ).test(value)
   )
@@ -198,12 +183,12 @@ export function titleKind(title) {
 
 // Names of the groups that chapters come in, besides PART.
 const GROUP = new RegExp(
-  `^(?:\\S+ )?(?:${PART}|book|libro|livre|buch|livro|книга|tome|tomo|том|volume|volumen|band|act|acte|acto|akt|atto)${END}`,
+  `^(?:\\S+ )?(?:${PART}|book|libro|livre|buch|livro|tome|tomo|volume|volumen|band|act|acte|acto|akt|atto)${END}`,
   "u",
 );
 const NUMBER = "\\d{1,3}|[ivxlcdm]+";
 const NUMBER_ONLY = new RegExp(
-    `^(?:${NUMBER}|(?:${CHAPTER}) [\\p{L}\\p{M}\\p{N}-]+|\\S+ (?:kapitel|глава|अध्याय|परिच्छेद))$`,
+    `^(?:${NUMBER}|(?:${CHAPTER}) [\\p{L}\\p{M}\\p{N}-]+|\\S+ (?:kapitel|अध्याय|परिच्छेद))$`,
     "u",
   ),
   NUMBERED = new RegExp(`^(?:${CHAPTER}) (?:${NUMBER}) ?[.:—–-]`, "iu"),

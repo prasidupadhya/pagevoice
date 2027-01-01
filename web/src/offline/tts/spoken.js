@@ -1,4 +1,3 @@
-import { russianNumber, russianOrdinal, RUSSIAN_CASES } from "./russian";
 // Small rewrites for text the voices misread. They change only what is spoken.
 const ROMAN = { i: 1, v: 5, x: 10, l: 50, c: 100 };
 const NUMERAL = "(?=[ivxlc])(?:x[cl]|l?x{0,3})(?:i[xv]|v?i{0,3})";
@@ -189,46 +188,6 @@ const RULES = {
     [/\bn\.\s(?=\d)/gu, "numero "],
     [/\becc\b/gu, "eccetera"],
     groupedDigits,
-  ],
-  ru: [
-    spacedDigits,
-    [/(?<!\p{L})и\sт\.\s?д\./gu, "и так далее"],
-    [/(?<!\p{L})и\sт\.\s?п\./gu, "и тому подобное"],
-    [/(?<!\p{L})и\sдр\./gu, "и другие"],
-    [/(?<!\p{L})т\.\s?е\./gu, "то есть"],
-    [/(?<!\p{L})до\sн\.\s?э\./gu, "до нашей эры"],
-    [/(?<!\p{L})н\.\s?э\./gu, "нашей эры"],
-    [/(?<!\p{L})стр\.\s?(?=\d)/giu, "страница "],
-    [/(?<!\p{L})гл\.\s?(?=\d|[IVXLC])/giu, "глава "],
-    [/(?<!\p{L})им\.\s/gu, "имени "],
-    [/(?<!\p{L})св\.\s/gu, "святого "],
-    [/(?<!\p{L})тыс\./gu, "тысяч"],
-    [/(?<!\p{L})руб\./gu, "рублей"],
-    [/№\s?/gu, "номер "],
-    // "в 1865 г.", "25 июля 1865 г."
-    [/(?<=(?<!\p{L})[Вв]о?\s\d{4})\sг\./gu, " году"],
-    [/(?<=\d{4})\sг\./gu, " года"],
-    [
-      /(?<!\d)(\d{3,4})\s(год(?:а|у|ом)?)(?!\p{L})/gu,
-      (match, number, word) =>
-        `${russianOrdinal(Number(number), RUSSIAN_CASES[word])} ${word}`,
-    ],
-    [
-      /(?<![\p{L}\d])([IVX]+|\d{1,2})(?:-?(?:й|го|м))?\s(век(?:а|е|у|ом)?)(?!\p{L})/gu,
-      (match, number, word) =>
-        `${russianOrdinal(Number(number) || romanValue(number), RUSSIAN_CASES[word])} ${word}`,
-    ],
-    [
-      /(?<!\d)(\d{1,2})(?=\s(?:января|февраля|марта|апреля|мая|июня|июля|августа|сентября|октября|ноября|декабря)(?!\p{L}))/gu,
-      (number) => russianOrdinal(Number(number), "ого"),
-    ],
-    headingNumbers("глава|часть|книга|том|акт|сцена|песнь"),
-    romanNumbers,
-    // eSpeak NG runs the parts of a Russian number together.
-    [
-      /(?<![\d.,])\d{1,9}(?![\d.,]*\d)/gu,
-      (number) => russianNumber(Number(number)),
-    ],
   ],
   hi: [
     [/[०-९]/gu, (digit) => digit.codePointAt(0) - 0x966],

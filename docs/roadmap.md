@@ -11,7 +11,7 @@ integration, no API key handling, and no model calls.
   Spanish), fetched the first time it is needed. Two illustrated books come with the site.
 - Read with contents, pictures, bookmarks, themes, typeface, text size and line width,
   and focus mode.
-- Listen with [voices](voices.md) in nine languages that run on your device. No text is
+- Listen with [voices](voices.md) in eight languages that run on your device. No text is
   sent anywhere. Speed, sleep timer, sentence-level control, own pronunciations, and
   export as MP3.
 - Keyword search across the book, with citations to sections and sentences.

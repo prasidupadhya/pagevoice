@@ -169,8 +169,9 @@
 .sample-languages {
   position: relative;
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   justify-self: start;
+  width: min(100%, 372px);
   padding: 3px;
   border: 1px solid var(--control-line);
   border-radius: var(--radius);
@@ -178,31 +179,58 @@
 .sample-languages::before {
   position: absolute;
   inset: 3px;
-  width: calc((100% - 6px) / 3);
-  height: calc((100% - 6px) / 3);
+  width: calc((100% - 6px) / 4);
+  height: calc((100% - 6px) / 2);
   border-radius: calc(var(--radius) - 3px);
   background: var(--ink);
   content: "";
   transform: translate(var(--column, 0), var(--row, 0));
   transition: transform 320ms var(--ease);
 }
-/* The mark slides to the chosen language, in three rows of three. */
-.sample-languages:has(:nth-child(3n + 2)[aria-pressed="true"]) {
+/* The mark slides to the chosen language, in two rows of four. */
+.sample-languages:has(:nth-child(4n + 2)[aria-pressed="true"]) {
   --column: 100%;
 }
-.sample-languages:has(:nth-child(3n)[aria-pressed="true"]) {
+.sample-languages:has(:nth-child(4n + 3)[aria-pressed="true"]) {
   --column: 200%;
 }
-.sample-languages:has(:nth-child(n + 4)[aria-pressed="true"]) {
+.sample-languages:has(:nth-child(4n)[aria-pressed="true"]) {
+  --column: 300%;
+}
+.sample-languages:has(:nth-child(n + 5)[aria-pressed="true"]) {
   --row: 100%;
 }
-.sample-languages:has(:nth-child(n + 7)[aria-pressed="true"]) {
-  --row: 200%;
+/* Where four do not fit beside each other, four rows of two. */
+@media (max-width: 359px), (min-width: 821px) and (max-width: 1099px) {
+  .sample-languages {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .sample-languages::before {
+    width: calc((100% - 6px) / 2);
+    height: calc((100% - 6px) / 4);
+  }
+  .sample-languages:has(:nth-child(odd)[aria-pressed="true"]) {
+    --column: 0;
+  }
+  .sample-languages:has(:nth-child(even)[aria-pressed="true"]) {
+    --column: 100%;
+  }
+  .sample-languages:has(:nth-child(n + 3)[aria-pressed="true"]) {
+    --row: 100%;
+  }
+  .sample-languages:has(:nth-child(n + 5)[aria-pressed="true"]) {
+    --row: 200%;
+  }
+  .sample-languages:has(:nth-child(n + 7)[aria-pressed="true"]) {
+    --row: 300%;
+  }
 }
 .landing .sample-languages button {
   position: relative;
   border: 0;
   background: none;
+  padding: 0;
+  font-size: var(--text-sm);
   transition: color 200ms;
 }
 .sample-languages button[aria-pressed="true"] {

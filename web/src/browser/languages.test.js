@@ -31,10 +31,6 @@ describe("offline language detection", () => {
       "En un lugar de la Mancha, de cuyo nombre no quiero acordarme, no ha mucho tiempo que vivía un hidalgo de los de lanza en astillero, adarga antigua y galgo corredor.",
     ],
     [
-      "ru",
-      "Все счастливые семьи похожи друг на друга, каждая несчастливая семья несчастлива по-своему. Жена узнала, что муж был в связи с гувернанткой, и объявила мужу, что не может жить с ним.",
-    ],
-    [
       "hi",
       "रमज़ान के पूरे तीस रोज़ों के बाद ईद आई है। वृक्षों पर अजीब हरियाली है, खेतों में कुछ अजीब रौनक है, आसमान पर कुछ अजीब लालिमा है।",
     ],
@@ -58,6 +54,12 @@ describe("offline language detection", () => {
       source: "metadata",
       review: false,
     });
+    // An alphabet that no voice reads, whatever the file says.
+    for (const declared of ["", "en"])
+      expect(
+        detectLanguage(["Όλοι οι άνθρωποι γεννιούνται ελεύθεροι."], declared)
+          .language,
+      ).toBe("und");
     // Not a language code.
     expect(detectLanguage(["Hm."], "english please").language).toBe("en");
   });
