@@ -400,7 +400,7 @@ export default function App() {
           <Suspense fallback={opening}>
             {book.chapters ? (
               <Reader
-                key={book.id}
+                key={`${book.id} ${book.structure}`}
                 book={book}
                 api={api}
                 t={t}

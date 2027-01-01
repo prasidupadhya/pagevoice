@@ -21,12 +21,16 @@ const NUMBERED = new RegExp(
   `^(?:${Object.values(SECTION).join("|")}) \\d+$`,
   "u",
 );
-/** The section's title is read before its first sentence, unless it is only a
- * number the app gave it. */
-const titleOf = (book, { sentence, title }) =>
-  sentence === 0 && /[\p{L}\p{N}]/u.test(title) && !NUMBERED.test(title)
-    ? title.replace(/(?<![.!?…])$/u, ".")
-    : undefined;
+/** What is read before a section's first sentence: the name of its part and its
+ * title, one on each line. A number the app gave it is left out. */
+function titleOf(book, { chapter, sentence, title }) {
+  if (sentence !== 0) return;
+  const part = book.chapters[chapter]?.part || "",
+    lines = [part, NUMBERED.test(title) ? "" : title]
+      .filter((line) => /[\p{L}\p{N}]/u.test(line))
+      .map((line) => line.replace(/(?<![.!?…])$/u, "."));
+  return lines.join("\n") || undefined;
+}
 /** Seconds of silence after a sentence: a breath between paragraphs, and longer
  * between sections. */
 function restAfter(book, { chapter, sentence }) {

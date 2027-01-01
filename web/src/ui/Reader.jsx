@@ -25,6 +25,7 @@ import Explore from "./Explore";
 import VoicePanel from "./VoicePanel";
 import PlayerBar from "./PlayerBar";
 import { fold, findMatches, MIN_QUERY } from "./find";
+import { STRUCTURE } from "../browser/paragraphs";
 import { voicesFor } from "../offline/voices";
 import {
   errorCode,
@@ -563,6 +564,27 @@ export default function Reader({
               onStep={stepFind}
               onClose={closeFind}
             />
+          )}
+          {book.structure !== STRUCTURE && book.sourceFile && (
+            <div className="reread" role="status">
+              <p>{t("rereadNote")}</p>
+              <button
+                className="small"
+                disabled={busy}
+                onClick={() => run(() => api.reread(book.id))}
+              >
+                {t("reread")}
+              </button>
+              <button
+                className="icon-button small"
+                aria-label={t("dismiss")}
+                onClick={() =>
+                  run(() => api.update(book.id, { structure: STRUCTURE }))
+                }
+              >
+                <X size={18} />
+              </button>
+            </div>
           )}
           <Page
             key={chapter}

@@ -60,6 +60,7 @@ const backupBook = record(
     created: number,
     lastOpened: number,
     startChapter: index,
+    structure: index,
     position: record({ chapter: index, sentence: index }, {}),
     bookmarks: list(rowName),
     warnings: list(record({ text }, { page: index })),
@@ -106,7 +107,11 @@ const backupChapter = record(
     reviewedKind: only((v) =>
       ["chapter", "front_matter", "back_matter", "unclassified"].includes(v),
     ),
+    part: text,
     paragraphs: list(index),
+    images: list(
+      record({ path: text, before: index }, { alt: text, caption: text }),
+    ),
     warnings: list(text),
   },
 );

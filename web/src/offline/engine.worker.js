@@ -1,6 +1,6 @@
 import { guardInferenceFetch } from "./assets";
 import { speechParts, concatenate, audioStats } from "./audio";
-import { pronounced } from "./tts/spoken";
+import { pronounced, spokenTitle } from "./tts/spoken";
 import { voiceById } from "./engines";
 import { isWasmAbort } from "./wasm";
 // Only cached, hash-checked voice files can be read here; nothing is uploaded.
@@ -37,9 +37,10 @@ async function synthesize({ id, options }) {
     await adapterFor(main.engine);
     const started = performance.now(),
       parts = [],
-      title = options.title
-        ? [{ text: options.title, voice: options.narrator }, { pause: 0.5 }]
-        : [];
+      title = (options.title?.split("\n") || []).flatMap((text) => [
+        { text: spokenTitle(text), voice: options.narrator },
+        { pause: 0.5 },
+      ]);
     let rate;
     for (const part of [
       ...title,
@@ -55,7 +56,7 @@ async function synthesize({ id, options }) {
       const result = await (
         await adapterFor(main.engine)
       ).synthesize({
-        text: pronounced(part.text.trim(), options.say),
+        text: pronounced(part.text.replace(/\s+/gu, " ").trim(), options.say),
         voice: voice.id,
       });
       if (rate && rate !== result.sampleRate) throw Error("mixedSampleRates");

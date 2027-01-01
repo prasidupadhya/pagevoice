@@ -66,7 +66,8 @@ export default defineConfig(({ command }) => ({
           "**/*.{js,mjs,css,html,svg,woff2,json,png,jpg,webmanifest,txt,xml}",
           "assets/mp3-*.wasm",
         ],
-        // Fonts for other alphabets are kept the first time a page needs them.
+        // Fonts for other alphabets and for PDFs are kept the first time a page
+        // needs them.
         // The introduction page comes from the network, so it is never out of date.
         globIgnores: [
           "runtime/**",
@@ -86,11 +87,11 @@ export default defineConfig(({ command }) => ({
           {
             urlPattern: ({ url }) =>
               url.origin === self.location.origin &&
-              /^\/assets\/.+\.woff2$/u.test(url.pathname),
+              /^\/(?:assets\/.+\.woff2$|runtime\/pdf\/)/u.test(url.pathname),
             handler: "CacheFirst",
             options: {
               cacheName: "pagevoice-fonts",
-              expiration: { maxEntries: 24 },
+              expiration: { maxEntries: 48 },
             },
           },
           {

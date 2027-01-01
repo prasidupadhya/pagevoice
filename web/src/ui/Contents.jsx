@@ -79,6 +79,7 @@ export default function Contents({
         <ol>
           {book.chapters.map((section, index) => (
             <li key={index}>
+              {section.part && <h3>{section.part}</h3>}
               <button
                 onClick={() => onShow(index)}
                 aria-current={index === chapter ? "page" : undefined}

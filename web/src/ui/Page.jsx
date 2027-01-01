@@ -7,8 +7,10 @@ import {
   PenLine,
   Play,
 } from "lucide-react";
-import { paragraphsOf } from "../browser/paragraphs";
+import { paragraphsOf, picturesOf } from "../browser/paragraphs";
+import { titleParts } from "../browser/titles";
 import { highlightParts } from "./find";
+import Picture from "./Picture";
 
 const MEASURES = { narrow: "28em", medium: "34em", wide: "42em" };
 const TOOLS_WIDTH = 250;
@@ -136,14 +138,23 @@ export default function Page({
     actions = useRef({});
   const section = book.chapters[chapter],
     { sentences } = section,
-    paragraphs = useMemo(() => paragraphsOf(section), [section]);
+    paragraphs = useMemo(() => paragraphsOf(section), [section]),
+    pictures = useMemo(
+      () => picturesOf(section, paragraphs),
+      [section, paragraphs],
+    ),
+    { number, name } = titleParts(section.title);
   const virtual = useVirtualizer({
     count: paragraphs.length,
     getScrollElement: () => scroll.current,
     estimateSize: (i) => {
       const [first, end] = paragraphs[i],
-        characters = sentences.slice(first, end).join(" ").length;
-      return prefs.textSize * (1.7 * Math.ceil(characters / 68) + 0.9);
+        lines = sentences
+          .slice(first, end)
+          .join(" ")
+          .split("\n")
+          .reduce((n, line) => n + Math.ceil(line.length / 68), 0);
+      return prefs.textSize * (1.7 * lines + 0.9);
     },
     overscan: 4,
     scrollMargin: headingHeight,
@@ -285,10 +296,22 @@ export default function Page({
     >
       <article>
         <header ref={heading}>
-          <h1>
-            <span className={announcing ? "lit" : undefined}>
-              {section.title}
-            </span>
+          {section.part && (
+            <p className="page-part">
+              <span className={announcing ? "lit" : undefined}>
+                {section.part}
+              </span>
+            </p>
+          )}
+          <h1 aria-label={number && section.title}>
+            {number && (
+              <span className="page-number">
+                <span className={announcing ? "lit" : undefined}>
+                  {number}
+                </span>{" "}
+              </span>
+            )}
+            <span className={announcing ? "lit" : undefined}>{name}</span>
           </h1>
         </header>
         <div
@@ -308,6 +331,9 @@ export default function Page({
                 ref={virtual.measureElement}
                 style={{ transform: `translateY(${start - headingHeight}px)` }}
               >
+                {pictures.get(index)?.map((image) => (
+                  <Picture key={image.path} book={book} {...image} />
+                ))}
                 <Paragraph
                   chapter={chapter}
                   section={section}
@@ -323,6 +349,12 @@ export default function Page({
                   labels={labels}
                   actions={actions}
                 />
+                {index === paragraphs.length - 1 &&
+                  pictures
+                    .get(index + 1)
+                    ?.map((image) => (
+                      <Picture key={image.path} book={book} {...image} />
+                    ))}
               </div>
             );
           })}

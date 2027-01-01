@@ -207,6 +207,9 @@ export default {
   sentenceChanged:
     "La frase o su voz cambiaron durante la preparación. Regenera la versión actual.",
   skipToContent: "Saltar al contenido",
+  rereadNote:
+    "PageVoice ahora reconoce mejor los capítulos, las imágenes y los poemas. Actualiza este libro para verlos. Tu lugar, tus marcadores y las voces se conservan; las frases que editaste vuelven al original.",
+  reread: "Actualizar libro",
   added: "Se añadió «{title}».",
   openNow: "Abrir",
   addedMany: "Se añadieron {n} documentos.",

@@ -13,6 +13,10 @@ const romanValue = (numeral) =>
     0,
   );
 
+/** "II. The Key" begins with a number, not with letters. */
+export const spokenTitle = (title) =>
+  title.replace(new RegExp(`^${NUMERAL}(?=$|[.:])`, "iu"), romanValue);
+
 const escaped = (text) => text.replace(/[\\^$.*+?()[\]{}|]/gu, "\\$&");
 /** Says words the way the reader wrote them in "Pronunciation". */
 export const pronounced = (text, say = []) =>
