@@ -32,7 +32,7 @@ const ACCEPTED =
 const THEME_COLORS = { dark: "#141518", light: "#fdfdfb", sepia: "#f5ecdb" };
 const DEFAULT_PREFS = {
   theme: null,
-  locale: "en",
+  locale: navigator.language.startsWith("es") ? "es" : "en",
   font: "serif",
   textSize: 20,
   width: "medium",
@@ -111,8 +111,6 @@ export default function App() {
       next.theme ||= matchMedia("(prefers-color-scheme: dark)").matches
         ? "dark"
         : "light";
-      if (!validPref.locale(saved.find(([k]) => k === "locale")[1]))
-        next.locale = navigator.language.startsWith("es") ? "es" : "en";
       api.refs.current.player.setRate(next.rate);
       setPrefs(next);
     });
@@ -227,9 +225,12 @@ export default function App() {
   const addFiles = async (files, keep = true) => {
     setAdding(null);
     const added = await api.upload(Array.from(files), keep);
-    // A new book opens by itself, unless another one is being read.
-    if (added.length === 1 && !location.hash) openBook(added[0].id);
-    else if (added.length === 1)
+    // A new book opens by itself, unless another one is being read. Back leads
+    // to the top of the library, where the book is then.
+    if (added.length === 1 && !location.hash) {
+      scrollTo(0, 0);
+      openBook(added[0].id);
+    } else if (added.length === 1)
       notify(t("added", { title: added[0].title }), {
         label: t("openNow"),
         run: () => openBook(added[0].id),

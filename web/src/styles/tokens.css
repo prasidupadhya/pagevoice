@@ -34,7 +34,10 @@
   --radius-lg: 14px;
   --control: 40px;
   --bar: 56px;
+  /* Every page but the reader has one column, and up to three inside it. */
   --edge: clamp(16px, 4vw, 48px);
+  --page: min(1280px, 100% - 2 * var(--edge));
+  --gap: clamp(24px, 3.4vw, 48px);
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
 
   --paper: #fdfdfb;
@@ -181,6 +184,51 @@ mark {
     background-size:
       0 2px,
       0 var(--lit-height, 92%);
+  }
+}
+
+/* The top of the front page and of the app is one and the same, so the name does
+   not move when one opens the other. A scroll bar keeps its place for that too. */
+html:has(.masthead) {
+  scrollbar-gutter: stable;
+}
+.masthead {
+  display: flex;
+  align-items: center;
+  width: var(--page);
+  min-height: calc(var(--control) + 2 * var(--space-4));
+  margin-inline: auto;
+}
+.brand {
+  margin-right: auto;
+  font-family: var(--serif);
+  font-size: 1.375rem;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  text-decoration: none;
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+/* While one page replaces another the name stays. The old page leaves before the
+   new one comes, so their texts are never on top of each other. */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+  .brand {
+    view-transition-name: brand;
+  }
+  ::view-transition {
+    background: var(--paper);
+  }
+  ::view-transition-old(root) {
+    animation: fade-in 110ms ease-out reverse both;
+  }
+  ::view-transition-new(root) {
+    animation: fade-in 240ms 110ms ease-out both;
   }
 }
 

@@ -48,15 +48,14 @@ export default function FreeBooks({ t, locale, busy, onSample }) {
         )}
       </ul>
       <p className="muted">
-        {t("freeBooks")}{" "}
-        {FREE_BOOKS.map(([name, url], i) => (
-          <span key={url}>
-            {i > 0 && " · "}
-            <a href={url} target="_blank" rel="noreferrer">
+        {t("freeBooks")}
+        <span className="button-row">
+          {FREE_BOOKS.map(([name, url]) => (
+            <a key={url} href={url} target="_blank" rel="noreferrer">
               {name}
             </a>
-          </span>
-        ))}
+          ))}
+        </span>
       </p>
     </div>
   );

@@ -18,11 +18,6 @@
     transform: translateY(6px);
   }
 }
-@keyframes fade-in {
-  from {
-    opacity: 0;
-  }
-}
 @keyframes slide-in {
   from {
     transform: translateX(-100%);
@@ -137,11 +132,7 @@ summary {
   outline: none;
 }
 .masthead {
-  display: flex;
-  align-items: center;
   gap: var(--space-1);
-  min-height: var(--bar);
-  padding: var(--space-2) var(--edge);
 }
 /* Its text, not its padding, is on the page's edge. */
 .masthead > .ghost:last-child {
@@ -149,14 +140,6 @@ summary {
 }
 .library-footer .ghost {
   margin-right: calc(-1 * var(--space-3));
-}
-.brand {
-  margin-right: auto;
-  font-family: var(--serif);
-  font-size: 1.375rem;
-  font-weight: 650;
-  letter-spacing: -0.015em;
-  text-decoration: none;
 }
 .offline-note {
   display: inline-flex;
@@ -179,7 +162,8 @@ summary {
   display: flex;
   align-items: flex-start;
   gap: var(--space-3);
-  margin: var(--space-2) var(--edge);
+  width: var(--page);
+  margin: var(--space-2) auto;
   padding: var(--space-3) var(--space-4);
   border-radius: var(--radius);
   background: var(--surface);
@@ -454,15 +438,20 @@ kbd {
   flex: 1;
   flex-direction: column;
   gap: var(--space-8);
-  padding: var(--space-6) var(--edge) var(--space-6);
+  width: var(--page);
+  margin-inline: auto;
+  padding-block: var(--space-6);
 }
+/* On the same three columns as the front page. Both sides start and end on the
+   same line, so the place to drop a file takes the height that is left. */
 .empty-room {
   display: grid;
-  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
-  align-items: end;
-  gap: var(--space-8) clamp(40px, 7vw, 112px);
-  width: min(100%, 1120px);
-  margin: auto;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-8) var(--gap);
+}
+.empty-room > :first-child {
+  grid-column: span 2;
+  grid-template-rows: auto auto 1fr;
 }
 .empty-room > section {
   display: grid;
@@ -486,7 +475,7 @@ kbd {
   padding-inline: var(--space-4);
 }
 .empty-room .button-row {
-  gap: var(--space-5);
+  gap: var(--space-1) var(--space-5);
 }
 .samples h2 {
   font-size: 1rem;
@@ -494,6 +483,7 @@ kbd {
 }
 .free-books {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
   width: 100%;
 }
@@ -523,9 +513,6 @@ kbd {
 .free-books li button > span {
   display: grid;
   gap: 2px;
-}
-.free-books a {
-  white-space: nowrap;
 }
 .free-books strong {
   font-family: var(--serif);
@@ -702,6 +689,10 @@ button.book-open {
 .library-footer p {
   max-width: 68ch;
 }
+/* A library that is there at once shows no placeholder. */
+.skeleton {
+  animation: fade-in 200ms 200ms backwards;
+}
 .skeleton .cover {
   background: var(--surface);
   box-shadow: none;
@@ -710,6 +701,10 @@ button.book-open {
 /* ---------- Reader ---------- */
 /* The bar, the contents and the player start and end on the same two lines. An
    icon button is wider than its icon, so it moves out by the difference. */
+.reader,
+.shelf-room {
+  animation: fade-in 200ms ease-out;
+}
 .reader {
   --inset: 20px;
   --icon-shift: calc((20px - var(--control)) / 2);
@@ -1228,7 +1223,7 @@ ol + .contents-heading {
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  padding: var(--space-2) var(--edge)
+  padding: var(--space-2) max(var(--edge), (100% - 1280px) / 2)
     calc(var(--space-2) + env(safe-area-inset-bottom));
   border-top: 1px solid var(--line);
   background: var(--paper);
@@ -1475,6 +1470,12 @@ button.play-button:hover:not(:disabled) {
     "text" minmax(0, 1fr)
     "player" auto / minmax(0, 1fr);
 }
+/* Where four do not fit beside each other, four rows of two. */
+@media (min-width: 820px) and (max-width: 1099px) {
+  .empty-room .segmented {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
 @media (max-width: 1099px) {
   .reader {
     grid-template:
@@ -1489,8 +1490,9 @@ button.play-button:hover:not(:disabled) {
 @media (max-width: 819px) {
   .empty-room {
     grid-template-columns: minmax(0, 1fr);
-    max-width: 640px;
-    margin-block: 0 auto;
+  }
+  .empty-room > :first-child {
+    grid-column: auto;
   }
   .reader {
     --inset: var(--edge);

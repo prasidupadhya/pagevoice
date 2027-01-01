@@ -39,6 +39,38 @@ test("free books are there in other languages, also later on", async ({
   ]);
 });
 
+test("the name stays in its place from the front page to the app and back", async ({
+  page,
+}) => {
+  const place = () =>
+    page
+      .getByRole("link", { name: "PageVoice", exact: true })
+      .evaluate((name) => JSON.stringify(name.getBoundingClientRect()));
+  for (const width of [360, 820, 1440, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/");
+    const front = await place();
+    await page.locator(".masthead [data-open-app]").click();
+    await page.locator(".empty-room").waitFor();
+    expect(await place()).toBe(front);
+    await page.goto("/licenses/credits.html");
+    expect(await place()).toBe(front);
+  }
+});
+
+test("after adding a book on a phone, the library starts at the top", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 700 });
+  await page.goto("/app/");
+  await page.getByRole("button", { name: /Peter Rabbit/u }).click();
+  await page.locator(".reader").waitFor();
+  await toLibrary(page);
+  await expect(page.locator(".continue")).toBeVisible();
+  await page.waitForTimeout(300); // The browser restores its place late.
+  expect(await page.evaluate(() => scrollY)).toBe(0);
+});
+
 test("a pasted text becomes a book", async ({ page }) => {
   await page.goto("/app/");
   await page.locator(".empty-room").waitFor();
