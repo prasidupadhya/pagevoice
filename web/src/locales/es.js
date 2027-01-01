@@ -107,7 +107,6 @@ export default {
     "Un pequeño modelo de IA puede escribir este resumen con otras palabras. Se descarga una vez y después funciona en este dispositivo, también sin conexión. Tu libro no se envía a ningún sitio y el modelo solo ve el texto que resume.",
   writerFetch: "Descargar el modelo · {size}",
   writerLoading: "Descargando el modelo · {percent} %",
-  writerStarting: "Iniciando el modelo…",
   writerWriting: "Escribiendo la parte {n} de {total}",
   writerNote:
     "Escrito en este dispositivo por un pequeño modelo de IA. Puede equivocarse: elige una parte para comprobarla en el libro.",
@@ -202,10 +201,12 @@ export default {
   licenses: "Licencias y avisos de código fuente",
   modelLicense: "Voces y tipografías",
   creditsNames:
-    "Voces: Phonon 31M de Gradium, Apache-2.0 (inglés); Juneli de EigenOrbit LLC, CC BY 4.0, entrenada con Rasa de AI4Bharat, CC BY 4.0 (nepalí); Kitten TTS 2 Nano de KittenML, Apache-2.0 (los demás idiomas); eSpeak NG, GPL-3.0. Reconocimiento de texto: Tesseract, Apache-2.0. ONNX Runtime, MIT. MP3: LAME, LGPL-2.0. Source Serif 4, Hanken Grotesk, Atkinson Hyperlegible Next y Noto Serif Devanagari, SIL OFL-1.1.",
+    "Voces: Phonon 31M de Gradium, Apache-2.0 (inglés); Juneli de EigenOrbit LLC, CC BY 4.0, entrenada con Rasa de AI4Bharat, CC BY 4.0 (nepalí); Kitten TTS 2 Nano de KittenML, Apache-2.0 (los demás idiomas); eSpeak NG, GPL-3.0. Resúmenes: Ternary Bonsai 1.7B de PrismML, Apache-2.0. Reconocimiento de texto: Tesseract, Apache-2.0. ONNX Runtime, MIT. MP3: LAME, LGPL-2.0. Source Serif 4, Hanken Grotesk, Atkinson Hyperlegible Next y Noto Serif Devanagari, SIL OFL-1.1.",
   limits: "Límites",
   limitsBody:
     "La primera escucha obtiene una voz: unos 73 MB en inglés y 53 MB o menos en otro idioma. El reconocimiento de texto y la detección de hablantes pueden equivocarse. La preparación del audio puede detenerse con esta pestaña en segundo plano.",
+  notices: "Avisos",
+  fetchingBook: "Descargando {title}…",
   dismiss: "Descartar",
   bookProgress: "{percent}% leído",
   bookmarkSaved: "Marcador guardado",
@@ -241,7 +242,7 @@ export default {
     "Un archivo ZIP con tus libros, portadas, marcadores, posiciones de lectura y audio preparado, como simples datos. Nada de lo que contiene se ejecuta. Al importarla se comprueba cada parte, se conserva solo lo que PageVoice conoce y se descarta el resto, así que una copia no puede introducir un programa en tu biblioteca.",
   privacyNetworkTitle: "Qué usa la red",
   privacyNetwork:
-    "La narración y el reconocimiento de texto se ejecutan en este dispositivo: no se envía ningún texto de tus libros. La primera vez que escuchas, los archivos de la voz se obtienen de Hugging Face; la primera vez que importas un PDF escaneado, los datos de reconocimiento de texto se obtienen de jsDelivr. Son archivos fijos verificados con hashes, y las solicitudes no contienen texto de tus documentos. La política de seguridad de contenido bloquea conexiones con otros servidores. PageVoice no incluye analítica ni seguimiento.",
+    "La narración, los resúmenes y el reconocimiento de texto se ejecutan en este dispositivo: no se envía ningún texto de tus libros. La primera vez que escuchas, los archivos de la voz se obtienen de Hugging Face; la primera vez que importas un PDF escaneado, los datos de reconocimiento de texto se obtienen de jsDelivr. El modelo de IA para los resúmenes con otras palabras también viene de Hugging Face, y solo si lo pides. Son archivos fijos verificados con hashes, y las solicitudes no contienen texto de tus documentos. La política de seguridad de contenido bloquea conexiones con otros servidores. PageVoice no incluye analítica ni seguimiento.",
   sourceCode: "Código fuente en GitHub",
   notStarted: "Sin empezar",
   continueReading: "Seguir leyendo",
@@ -349,12 +350,14 @@ export default {
   spoken: "Se dice",
   addWord: "Añadir",
   removeWord: "Quitar",
+  recap: "Ha pasado un tiempo. ¿Qué ha ocurrido hasta aquí?",
   backToAwake: "¿Te dormiste? Volver a donde pusiste el temporizador",
   backTo: "Volver a {title}",
   speedNow: "Velocidad {rate}×",
   shortcutSection: "Sección anterior o siguiente",
   shortcutSpeed: "Más despacio o más deprisa",
   shortcutBookmark: "Marcar la frase actual",
+  shortcutTools: "Abrir las opciones de una frase y luego subir o bajar",
   progressLabel: "Audio listo",
   preparingNote:
     "El audio se prepara en este dispositivo. Se guarda, así que puedes volver a escucharlo sin conexión. Mantén esta pestaña abierta mientras se prepara.",

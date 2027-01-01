@@ -16,7 +16,9 @@ export default function Modal({
     dialog.showModal();
     return () => {
       dialog.close();
+      // What it was opened from may be gone with the book it belonged to.
       if (previous?.isConnected) previous.focus();
+      else document.getElementById("main-content")?.focus();
     };
   }, []);
   const leave = () => {

@@ -100,7 +100,6 @@ export default {
     "A small AI model can write this summary in new words. It is downloaded once and then works on this device, also offline. Your book is not sent anywhere, and the model sees nothing but the text it sums up.",
   writerFetch: "Download the model · {size}",
   writerLoading: "Downloading the model · {percent}%",
-  writerStarting: "Starting the model…",
   writerWriting: "Writing part {n} of {total}",
   writerNote:
     "Written on this device by a small AI model. It can get things wrong: choose a part to check it in the book.",
@@ -195,10 +194,12 @@ export default {
   licenses: "Open licenses & source notices",
   modelLicense: "Voices and fonts",
   creditsNames:
-    "Voices: Phonon 31M by Gradium, Apache-2.0 (English); Juneli by EigenOrbit LLC, CC BY 4.0, trained on Rasa by AI4Bharat, CC BY 4.0 (Nepali); Kitten TTS 2 Nano by KittenML, Apache-2.0 (the other languages); eSpeak NG, GPL-3.0. Text recognition: Tesseract, Apache-2.0. ONNX Runtime, MIT. MP3: LAME, LGPL-2.0. Source Serif 4, Hanken Grotesk, Atkinson Hyperlegible Next and Noto Serif Devanagari, SIL OFL-1.1.",
+    "Voices: Phonon 31M by Gradium, Apache-2.0 (English); Juneli by EigenOrbit LLC, CC BY 4.0, trained on Rasa by AI4Bharat, CC BY 4.0 (Nepali); Kitten TTS 2 Nano by KittenML, Apache-2.0 (the other languages); eSpeak NG, GPL-3.0. Summaries: Ternary Bonsai 1.7B by PrismML, Apache-2.0. Text recognition: Tesseract, Apache-2.0. ONNX Runtime, MIT. MP3: LAME, LGPL-2.0. Source Serif 4, Hanken Grotesk, Atkinson Hyperlegible Next and Noto Serif Devanagari, SIL OFL-1.1.",
   limits: "Limits",
   limitsBody:
     "The first listen fetches a voice: about 73 MB for English and 53 MB or less for another language. Text recognition and speaker detection can be wrong. Audio preparation may pause while this tab is in the background.",
+  notices: "Notices",
+  fetchingBook: "Fetching {title}…",
   dismiss: "Dismiss",
   bookProgress: "{percent}% read",
   bookmarkSaved: "Bookmark saved",
@@ -233,7 +234,7 @@ export default {
     "A ZIP file with your books, covers, bookmarks, reading positions and prepared audio, as plain data. Nothing in it is ever run. Importing checks every part, keeps only what PageVoice knows, and leaves out the rest, so a backup cannot carry a program into your library.",
   privacyNetworkTitle: "What uses the network",
   privacyNetwork:
-    "Narration and text recognition run on this device: no text from your books is sent anywhere. The first time you listen, the voice files are fetched from Hugging Face; the first time you import a scanned PDF, the text recognition data is fetched from jsDelivr. These are fixed files checked against pinned hashes, and the requests contain no document text. The app's content security policy blocks connections to other servers. PageVoice includes no analytics or tracking.",
+    "Narration, summaries and text recognition run on this device: no text from your books is sent anywhere. The first time you listen, the voice files are fetched from Hugging Face; the first time you import a scanned PDF, the text recognition data is fetched from jsDelivr. The AI model for summaries in new words comes from Hugging Face too, and only if you ask for it. These are fixed files checked against pinned hashes, and the requests contain no document text. The app's content security policy blocks connections to other servers. PageVoice includes no analytics or tracking.",
   sourceCode: "Source code on GitHub",
   notStarted: "Not started",
   continueReading: "Continue reading",
@@ -341,12 +342,14 @@ export default {
   spoken: "Say it like",
   addWord: "Add",
   removeWord: "Remove",
+  recap: "It has been a while. What happened so far?",
   backToAwake: "Fell asleep? Back to where you set the timer",
   backTo: "Back to {title}",
   speedNow: "Speed {rate}×",
   shortcutSection: "Previous or next section",
   shortcutSpeed: "Slower or faster",
   shortcutBookmark: "Bookmark the current sentence",
+  shortcutTools: "Open a sentence's tools, then move up or down",
   progressLabel: "Audio ready",
   preparingNote:
     "Audio is made on this device. It is saved, so you can listen again offline. Keep this tab open while it works.",

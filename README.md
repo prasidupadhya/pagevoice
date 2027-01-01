@@ -19,8 +19,7 @@ offline after the first listen. Nothing is uploaded.
 
 - **The product:** [`web/`](web/), a static site and reader app with its own tests.
 - **Documentation:** [`docs/`](docs/index.md), with the [voices](docs/voices.md), the
-  [design](docs/design.md) and the [roadmap](docs/roadmap.md), including the planned
-  Claude layer.
+  [design](docs/design.md) and the [roadmap](docs/roadmap.md).
 - **Optional Python tool** (command line and local API, not used by the website):
   `pagevoice/`, `rag/`, `tests/`, `pyproject.toml`, `Dockerfile`. Some of these must stay
   at the root for packaging and CI.
@@ -62,8 +61,14 @@ PageVoice tries to do both in one place, without sending the document anywhere.
 - See a book the way it was made: its chapters and parts, its pictures and captions, and
   poems line by line. Licence texts, running titles, page numbers and note marks are not
   read aloud.
-- Read with contents, bookmarks, search within the book, focus mode, and a choice of
-  theme, typeface, text size and line width.
+- Read the whole book as one page that scrolls on, with contents, bookmarks, search
+  within the book, focus mode, and a choice of theme, typeface, text size, line width and
+  line spacing.
+- Sum up a section, the whole book, or the story so far. By default a summary is made of
+  the book's own sentences, at the length you choose. On a device with a capable graphics
+  chip, a small AI model can write it in new words instead. The model is downloaded only
+  when you ask for it, and runs on your device. Either one can be read aloud, and every
+  part leads back to its place in the book.
 - Listen with 34 voices that run on your device, in English, Spanish, French, German,
   Italian, Portuguese, Hindi and Nepali. Speed from 0.5× to 3×, a sleep timer, and the
   sentence being spoken is highlighted.
@@ -83,10 +88,11 @@ PageVoice does most of the work on your device:
 - The website has no server that receives your documents, and no accounts. No API key
   or external speech service is involved.
 - The only network requests are fixed files: the voice (fetched the first time you
-  listen) and the text recognition data (the first time you import a scanned PDF). Each of
-  these is checked against a pinned hash. A PDF that leaves out its fonts, or has pictures
-  in a rare format, also needs a small file from PageVoice itself. The page's content
-  security policy blocks connections to other servers.
+  listen), the text recognition data (the first time you import a scanned PDF) and, only if
+  you ask for it, the model that writes summaries in new words. Each of these is checked
+  against a pinned hash. A PDF that leaves out its fonts, or has pictures in a rare format,
+  also needs a small file from PageVoice itself. The page's content security policy blocks
+  connections to other servers.
 
 What this does not guarantee:
 
@@ -131,16 +137,23 @@ What this does not guarantee:
   kept only if its first bytes are those of a PDF, EPUB or Word file, an image, a WAV
   or, for a book that was a text, plain text. Nothing in it is
   run ([`backup.js`](web/src/offline/backup.js)).
-- **No generated answers.** Search finds passages. PageVoice does not summarize or
-  answer questions yet.
+- **Summaries.** One made of the book's sentences says nothing that is not in the book, but
+  it can leave out something important. One in new words can get things wrong, for example
+  who did what. PageVoice drops sentences with names or numbers that the passage does not
+  have, and links each part to its place, but that does not catch every mistake. It is
+  offered for books in English, Spanish, French, German, Italian and Portuguese, in
+  browsers with WebGPU and 16-bit shader support. It takes about 6 seconds for each
+  passage on a recent laptop.
+- **No answers.** Search finds passages. PageVoice does not answer questions yet.
 
 ## Roadmap and Claude
 
-PageVoice does not use Claude or any other language model in the current product.
-There is no Claude API integration, no API key, and no model call in the code.
+PageVoice does not use Claude. There is no Claude API integration, no API key, and no call
+to a model on a server. The only language model is the small one for summaries, which runs
+in the browser.
 
 Claude is the intended model for a planned analysis layer: source-grounded questions
-with citations, summaries of chapters and themes, connecting ideas across long books,
+with citations, better summaries, connecting ideas across long books,
 explanations and study help, and better text preparation before narration. That layer
 would be optional and off by default. Any text sent to a model would be shown to you
 first. The local features would keep working without it. The full plan, including the
@@ -202,8 +215,7 @@ vercel.json               Static hosting configuration for the website
   "Listen from here"
 - Detected sections (chapters, front and back matter) with confidence, reasons and
   manual correction
-- No language model generates summaries or answers; every result is a passage from
-  the document
+- Every search result is a passage from the document; no language model takes part
 
 **Accessibility**
 
@@ -255,8 +267,14 @@ web/
 - **Narration.** `engine.worker` runs Phonon (its own WebAssembly runtime), Kitten TTS (ONNX
   Runtime Web with the eSpeak NG phonemizer) or Juneli (ONNX Runtime Web), one sentence
   at a time. Each sentence is stored as a WAV file.
+- **Summaries.** `summary.worker` ranks the book's sentences by how much they have in common
+  with the rest ([`summary.js`](web/src/browser/summary.js)). `writer.worker` runs Ternary
+  Bonsai 1.7B with ONNX Runtime Web on WebGPU, passage by passage
+  ([`writer.js`](web/src/offline/writer.js)). What it may say is set in
+  [`retell.js`](web/src/browser/retell.js): the instructions it gets, and the check that
+  each sentence has to pass.
 - **Web Workers** do the heavy local work: `reader.worker` (parsing, OCR, analysis,
-  search index), `engine.worker` (narration) and `search.worker`.
+  search index), `engine.worker` (narration), `search.worker` and the two for summaries.
 - **Storage.** IndexedDB holds documents, analysis, preferences and audio bytes or
   references; audio is stored in the origin private file system (OPFS) when available.
   Voice and document-tool model files are cached after hash verification.
@@ -270,7 +288,11 @@ What the implementation does:
 - Documents, reading positions, bookmarks and generated audio are stored in this
   browser's storage on this device. Session-only imports are kept in memory.
 - The app has no account system and no analytics.
-- Narration runs in the browser. No text from a book is sent anywhere.
+- Narration and summaries run in the browser. No text from a book is sent anywhere.
+- The worker with the language model reads the model from the device. Apart from
+  PageVoice's own program files, every request it could make is refused
+  ([`assets.js`](web/src/offline/assets.js)). It gets the text of one passage at a time,
+  and nothing else from the library.
 - Voice and document-tool files are fixed, SHA-256-verified files from Hugging Face and
   jsDelivr. Those requests contain no document text.
 - The content security policy restricts connections to this site and those download
@@ -283,7 +305,8 @@ hosts are for the pinned model files.
 
 The voice for a book's language is fetched automatically the first time you listen, with
 its progress shown in the player. Text recognition is fetched the first time you import a
-scanned PDF. There is no separate download step. Sizes are decimal MB for a cold cache.
+scanned PDF. There is no separate download step for them. Sizes are decimal MB for a cold
+cache.
 
 | Model | First fetch | License / limitation |
 | --- | ---: | --- |
@@ -292,6 +315,7 @@ scanned PDF. There is no separate download step. Sizes are decimal MB for a cold
 | Each further language | 19 MB | Apache-2.0 |
 | Nepali voices (Juneli) | 47 MB | CC BY 4.0. Served by the site itself |
 | English + Spanish OCR | 25 MB | Apache-2.0. Needed only for scanned PDFs |
+| Summaries in new words (Ternary Bonsai 1.7B) | 485 MB | Apache-2.0. Only when you press its download button; can be deleted again |
 
 Full credits and licenses are in **Privacy & credits** in the app,
 [web/LICENSES](web/LICENSES) and `/licenses/credits.html`. The original PageVoice code

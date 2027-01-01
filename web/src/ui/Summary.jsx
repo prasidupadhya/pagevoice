@@ -13,8 +13,10 @@ const PARAGRAPH = 420;
 /** "Summary in 5 minutes": the slider that sets how long it is. */
 export function TimeLine({ summary, t }) {
   const { steps, step, minutes, setStep } = summary,
-    time = minutes ? timeText(minutes * 60, t) : "",
+    time = timeText(minutes * 60, t),
     [before, after] = t("summaryIn").split("{time}");
+  // Nothing to sum up. Its place stays, so that the player does not jump.
+  if (!minutes) return <div className="time-line writer-line" />;
   return (
     <label className="time-line">
       <span>
@@ -44,7 +46,11 @@ export function WriterLine({ writer, seconds, t }) {
     <div className="time-line writer-line" role="status">
       {at ? (
         <>
-          <span>{t("writerWriting", { n: at.done + 1, total: at.total })}</span>
+          <span>
+            {t("writerWriting", { n: at.done + 1, total: at.total })}
+            {at.left > 60 &&
+              ` · ${t("timeLeft", { time: timeText(at.left, t) })}`}
+          </span>
           <progress value={at.done + 0.5} max={at.total} />
         </>
       ) : loading || !seconds ? null : (

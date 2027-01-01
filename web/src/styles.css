@@ -18,25 +18,52 @@
     transform: translateY(6px);
   }
 }
-@keyframes slide-in {
-  from {
-    transform: translateX(-100%);
-  }
-}
-@keyframes leave {
-  to {
+/* What opens over the page comes and goes with transitions: closed halfway, it
+   turns around from where it is. It leaves faster than it came. */
+.modal,
+.modal::backdrop,
+.popover,
+.backdrop,
+.contents.is-drawer {
+  transition:
+    opacity 200ms var(--ease),
+    transform 260ms var(--ease);
+  @starting-style {
     opacity: 0;
   }
 }
-@keyframes slide-out {
-  to {
+.is-leaving,
+.is-leaving::backdrop {
+  opacity: 0;
+  transition-duration: 120ms;
+  pointer-events: none;
+}
+.modal {
+  @starting-style {
+    transform: translateY(8px);
+  }
+}
+.popover {
+  transition-duration: 160ms;
+  transform-origin: top right;
+  @starting-style {
+    transform: scale(0.97);
+  }
+}
+.popover.is-leaving {
+  transform: scale(0.97);
+  transition-duration: 120ms;
+}
+.contents.is-drawer {
+  @starting-style {
+    opacity: 1;
     transform: translateX(-100%);
   }
 }
-/* What closes leaves faster than it came. */
-.is-leaving,
-.is-leaving::backdrop {
-  animation: leave 120ms ease-out forwards;
+.contents.is-leaving {
+  opacity: 1;
+  transform: translateX(-100%);
+  transition-duration: 200ms;
 }
 
 /* ---------- Fields ---------- */
@@ -177,12 +204,12 @@ summary {
   display: flex;
   align-items: flex-start;
   gap: var(--space-3);
-  width: var(--page);
-  margin: var(--space-2) auto;
   padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--line);
   border-radius: var(--radius);
-  background: var(--surface);
-  animation: appear 200ms var(--ease);
+  background: var(--raised);
+  box-shadow: var(--shadow);
+  font-size: var(--text-sm);
 }
 .banner > svg {
   flex-shrink: 0;
@@ -194,11 +221,10 @@ summary {
   overflow-wrap: anywhere;
 }
 .banner progress {
-  max-width: 480px;
   margin: var(--space-2) 0;
 }
 .error-banner {
-  border: 1px solid var(--danger);
+  border-color: var(--danger);
 }
 .error-banner > svg {
   color: var(--danger);
@@ -209,47 +235,35 @@ summary {
 p.danger {
   color: var(--danger);
 }
-.toast-stack {
-  position: fixed;
-  right: var(--space-4);
-  bottom: var(--space-4);
-  z-index: 80;
-  display: grid;
-  gap: var(--space-2);
-  max-width: min(420px, calc(100vw - 32px));
-}
-/* Notices cover neither the player nor the last buttons of the page. */
-.app-shell:has(.mini-player) .toast-stack {
-  bottom: calc(72px + var(--space-4) + env(safe-area-inset-bottom));
-}
-.app-shell:has(.toast-stack) .library-footer {
-  padding-bottom: 72px;
-}
-/* In the reader, they stay clear of the text and the player. */
-.has-reader .toast-stack {
-  top: calc(var(--bar) + var(--space-3));
-  bottom: auto;
-}
 .toast {
   --control-line: color-mix(in srgb, var(--paper) 50%, transparent);
   display: flex;
   align-items: center;
   gap: var(--space-3);
+  width: var(--width);
+  min-height: 52px;
   padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
   border-radius: var(--radius);
   background: var(--ink);
   box-shadow: var(--shadow);
   color: var(--paper);
   font-size: var(--text-sm);
-  animation: appear 260ms var(--ease);
 }
-.toast > span {
-  display: -webkit-box;
+.toast [data-icon] {
+  display: flex;
+}
+.toast-text {
   flex: 1;
+  min-width: 0;
+}
+.toast-text > div {
+  display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
-  overflow-wrap: anywhere;
+}
+.toast [data-close-button] {
+  order: 1;
 }
 .toast button {
   border-color: var(--control-line);
@@ -275,18 +289,10 @@ p.danger {
   box-shadow: var(--shadow);
   color: var(--ink);
   overflow: auto;
-  animation: appear 240ms var(--ease);
 }
 .modal::backdrop,
 .backdrop {
   background: #0008;
-  animation: fade-in 200ms ease-out;
-}
-.modal.is-leaving,
-.modal.is-leaving::backdrop,
-.backdrop.is-leaving,
-.popover.is-leaving {
-  animation: leave 120ms ease-out forwards;
 }
 .modal > header {
   display: flex;
@@ -398,8 +404,6 @@ kbd {
   border-radius: var(--radius-lg);
   background: var(--raised);
   box-shadow: var(--shadow);
-  transform-origin: top right;
-  animation: appear 160ms var(--ease);
 }
 .popover legend {
   padding: 0;
@@ -908,10 +912,6 @@ ol + .contents-heading {
   z-index: 50;
   width: min(360px, 88vw);
   background: var(--paper);
-  animation: slide-in 260ms var(--ease);
-}
-.contents.is-leaving {
-  animation: slide-out 180ms ease-in forwards;
 }
 .backdrop {
   position: fixed;
@@ -978,6 +978,8 @@ ol + .contents-heading {
   min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
+  /* Room for the tools above a sentence. */
+  scroll-padding-block: 56px var(--space-4);
   outline: none;
   scrollbar-color: var(--control-line) transparent;
   scrollbar-width: thin;
@@ -1001,6 +1003,9 @@ ol + .contents-heading {
   font-weight: 600;
   letter-spacing: -0.015em;
   overflow-wrap: anywhere;
+}
+.page h1.is-long {
+  font-size: 1.35em;
 }
 .page-number {
   display: block;
@@ -1499,7 +1504,7 @@ ol + .contents-heading {
 }
 button.player-now {
   display: grid;
-  justify-content: start;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: start;
   gap: 0;
   min-height: 48px;
@@ -1529,11 +1534,12 @@ button.player-now {
 .player-sub .spin {
   margin-right: 6px;
 }
+.player-status,
 .player-count {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.player-count::before {
+.player-status + .player-count::before {
   content: "·";
   margin: 0 0.4em;
 }
@@ -1789,6 +1795,8 @@ button.play-button:hover:not(:disabled) {
   }
   .read-panel:not(:has(> .find-bar, > .reread)) > :is(.page, .summary) {
     padding-block: var(--reader-bar) var(--player);
+    scroll-padding-block: calc(var(--reader-bar) + 56px)
+      calc(var(--player) + var(--space-4));
   }
   .read-panel:not(:has(> .find-bar, > .reread)) > .way-back {
     bottom: calc(var(--player) + var(--space-3));
@@ -1833,9 +1841,6 @@ button.play-button:hover:not(:disabled) {
   .continue {
     align-items: start;
   }
-  .banner {
-    flex-wrap: wrap;
-  }
   .search-row {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -1858,9 +1863,5 @@ button.play-button:hover:not(:disabled) {
   }
   .find-count {
     min-width: 0;
-  }
-  .has-reader .toast-stack {
-    top: calc(2 * var(--bar));
-    left: var(--space-4);
   }
 }

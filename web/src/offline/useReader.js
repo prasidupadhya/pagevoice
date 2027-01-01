@@ -587,16 +587,12 @@ export function useReader() {
     if (playback.bookId === id) stopPlayback();
     await refs.current.store.softDelete(id);
     sync();
-    setTimeout(
-      () =>
-        refs.current.store.get(id)?.deletedAt &&
-        Date.now() - refs.current.store.get(id).deletedAt >= 8000 &&
-        refs.current.store
-          .purge(id)
-          .then(sync)
-          .catch((e) => showError(errorCode(e))),
-      8000,
-    );
+  }
+  /** Once it is too late to undo it. */
+  async function purge(id) {
+    if (!refs.current.store.get(id)?.deletedAt) return;
+    await refs.current.store.purge(id);
+    sync();
   }
   async function undo(id) {
     await refs.current.store.restore(id);
@@ -719,6 +715,7 @@ export function useReader() {
     deleteAudio,
     remove,
     undo,
+    purge,
     edit,
     regenerate,
     stopPlayback,

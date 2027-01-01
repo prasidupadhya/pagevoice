@@ -16,6 +16,7 @@ import Picture from "./Picture";
 import { MEASURES, SPACINGS } from "./prefs";
 
 const TOOLS_WIDTH = 250;
+const TOOLS_HEIGHT = 56;
 
 const marked = (text, query) =>
   query
@@ -52,7 +53,10 @@ const Title = memo(function Title({ section, part, lit }) {
           <span className={mark}>{part}</span>
         </p>
       )}
-      <h1 aria-label={number && section.title}>
+      <h1
+        className={name.length > 60 ? "is-long" : undefined}
+        aria-label={number && section.title}
+      >
         {number && (
           <span className="page-number">
             <span className={mark}>{number}</span>{" "}
@@ -74,6 +78,7 @@ const Paragraph = memo(function Paragraph({
   found,
   bookmarks,
   query,
+  reachable,
   labels,
   actions,
 }) {
@@ -88,7 +93,8 @@ const Paragraph = memo(function Paragraph({
     // Below the sentence when there is no room above it.
     element.toggleAttribute(
       "data-below",
-      line.top - element.closest(".page").getBoundingClientRect().top < 56,
+      line.top - element.closest(".page").getBoundingClientRect().top <
+        TOOLS_HEIGHT,
     );
     actions.current.activate({ chapter, sentence: s });
   };
@@ -124,6 +130,7 @@ const Paragraph = memo(function Paragraph({
             </span>
             <span className="sentence-tools">
               <button
+                tabIndex={reachable === s ? 0 : -1}
                 aria-label={`${labels.listenHere} · ${s + 1}`}
                 onClick={() => actions.current.listen(chapter, s)}
               >
@@ -131,6 +138,7 @@ const Paragraph = memo(function Paragraph({
                 {labels.listenHere}
               </button>
               <button
+                tabIndex={reachable === s ? 0 : -1}
                 aria-label={`${labels.bookmark} · ${s + 1}`}
                 title={labels.bookmark}
                 aria-pressed={saved}
@@ -139,6 +147,7 @@ const Paragraph = memo(function Paragraph({
                 <Bookmark size={16} fill={saved ? "currentColor" : "none"} />
               </button>
               <button
+                tabIndex={reachable === s ? 0 : -1}
                 aria-label={`${labels.editSentence} · ${s + 1}`}
                 title={labels.editSentence}
                 onClick={() => actions.current.edit(chapter, s)}
@@ -172,6 +181,8 @@ export default function Page({
   onRead,
 }) {
   const [active, setActive] = useState(null),
+    // The Tab key stops at one sentence of the page, not at every one.
+    [stop, setStop] = useState(target),
     [width, setWidth] = useState(0);
   const scroll = useRef(null),
     article = useRef(null),
@@ -186,19 +197,34 @@ export default function Page({
         (innerWidth - 32) / prefs.textSize,
         parseFloat(MEASURES[prefs.width]),
       );
+  const estimateSize = (i) => {
+    const { chapter, heads, first, end } = rows[i];
+    if (heads) return prefs.textSize * 9;
+    const lines = book.chapters[chapter].sentences
+      .slice(first, end)
+      .join(" ")
+      .split("\n")
+      .reduce((n, line) => n + Math.ceil(line.length / letters), 0);
+    return prefs.textSize * (SPACINGS[prefs.spacing] * lines + 0.95);
+  };
+  // A section begins with its title, unless the line itself is meant.
+  const titled = ({ sentence, line }) => !sentence && !line,
+    rowOf = (at) =>
+      rows.findIndex(
+        (row) =>
+          row.chapter === at.chapter &&
+          (titled(at) ? row.heads : at.sentence < row.end),
+      );
   const virtual = useVirtualizer({
     count: rows.length,
     getScrollElement: () => scroll.current,
-    estimateSize: (i) => {
-      const { chapter, heads, first, end } = rows[i];
-      if (heads) return prefs.textSize * 9;
-      const lines = book.chapters[chapter].sentences
-        .slice(first, end)
-        .join(" ")
-        .split("\n")
-        .reduce((n, line) => n + Math.ceil(line.length / letters), 0);
-      return prefs.textSize * (SPACINGS[prefs.spacing] * lines + 0.95);
-    },
+    estimateSize,
+    // About where the place is, so that the first thing seen is not the
+    // beginning of the book.
+    initialOffset: () =>
+      rows
+        .slice(0, rowOf(target))
+        .reduce((offset, _, i) => offset + estimateSize(i), 0),
     overscan: 5,
   });
   const labels = useMemo(
@@ -210,7 +236,10 @@ export default function Page({
     [prefs.locale],
   );
   actions.current = {
-    activate: setActive,
+    activate: (at) => {
+      setActive(at);
+      if (at) setStop(at);
+    },
     listen: (ch, s) => {
       setActive(null);
       onListen(ch, s);
@@ -234,14 +263,12 @@ export default function Page({
       height: height - above - (parseFloat(paddingBottom) || 0),
     };
   };
-  // A section begins with its title, unless the line itself is meant.
-  const titled = ({ sentence, line }) => !sentence && !line,
-    elementOf = (at) =>
-      scroll.current?.querySelector(
-        titled(at)
-          ? `[data-title="${at.chapter}"]`
-          : `[data-sentence="${at.chapter}:${at.sentence}"]`,
-      );
+  const elementOf = (at) =>
+    scroll.current?.querySelector(
+      titled(at)
+        ? `[data-title="${at.chapter}"]`
+        : `[data-sentence="${at.chapter}:${at.sentence}"]`,
+    );
   /** Where a place starts, as a fraction of the page's visible height. */
   const heightOf = (element) => {
     const { top, height } = view();
@@ -257,11 +284,7 @@ export default function Page({
   /** Puts a place at a height of the page. Rows have estimated heights until they
    * are rendered, so the position is corrected until it holds still. */
   const bring = (to, at) => {
-    const index = rows.findIndex(
-      (row) =>
-        row.chapter === to.chapter &&
-        (titled(to) ? row.heads : to.sentence < row.end),
-    );
+    const index = rowOf(to);
     let passes = 0,
       calm = 0;
     cancelAnimationFrame(arriving.current);
@@ -277,7 +300,7 @@ export default function Page({
       arriving.current =
         calm < 5 && ++passes < 60 ? requestAnimationFrame(step) : null;
     };
-    arriving.current = requestAnimationFrame(step);
+    step();
   };
 
   // Arrow and page keys scroll the text without a click first.
@@ -294,12 +317,13 @@ export default function Page({
     };
   }, []);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const element = elementOf(target),
       height = element ? heightOf(element) : -1;
     if (height < 0 || height > 1)
       animate(article.current, { opacity: [0, 1] }, { duration: 200 });
     place.current = target;
+    setStop(target);
     bring(target, target.align === "start" ? 0.06 : 0.35);
   }, [target]);
 
@@ -346,6 +370,7 @@ export default function Page({
       const first = firstInView()?.dataset.sentence.split(":").map(Number);
       if (!first) return;
       place.current = { chapter: first[0], sentence: first[1], line: true };
+      setStop(place.current);
       saving = setTimeout(() => onRead(...first), 500);
     };
     const moved = () => {
@@ -360,6 +385,29 @@ export default function Page({
       element.removeEventListener("scroll", moved);
     };
   }, [onRead]);
+
+  /** From the tools of a sentence, the arrow keys lead to the next one's. */
+  const step = (e) => {
+    const sentence = e.target.closest("[data-sentence]"),
+      delta = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+    if (!sentence || !delta) return;
+    e.preventDefault();
+    const all = [...scroll.current.querySelectorAll("[data-sentence]")],
+      next = all[all.indexOf(sentence) + delta],
+      tool = [...sentence.querySelectorAll("button")].indexOf(e.target);
+    if (!next) return;
+    // Whoever moves on does not wait for the page to arrive.
+    cancelAnimationFrame(arriving.current);
+    arriving.current = null;
+    next.querySelectorAll("button")[tool].focus({ preventScroll: true });
+    // The whole of it, with room for its tools.
+    const { top, height } = view(),
+      lines = [...next.getClientRects()],
+      above = lines[0].top - top - TOOLS_HEIGHT,
+      below = lines.at(-1).bottom - top - height + 16;
+    if (above < 0 || below > 0)
+      scroll.current.scrollTop += above < 0 ? above : Math.min(above, below);
+  };
 
   // The section that the reader has scrolled to.
   const offset = (virtual.scrollOffset || 0) + innerHeight * 0.15,
@@ -384,7 +432,7 @@ export default function Page({
         if (e.key === "Escape" && active !== null) {
           e.stopPropagation();
           setActive(null);
-        }
+        } else step(e);
       }}
     >
       <article ref={article}>
@@ -439,6 +487,7 @@ export default function Page({
                       speaking={announcing ? -1 : within(spoken)}
                       active={within(active)}
                       found={within(match)}
+                      reachable={within(active || stop)}
                       bookmarks={book.bookmarks}
                       query={query}
                       labels={labels}

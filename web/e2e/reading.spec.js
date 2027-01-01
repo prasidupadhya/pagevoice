@@ -73,6 +73,8 @@ test("on a phone the bars leave while reading on, and come back", async ({
   const bar = page.locator(".reader-bar"),
     play = page.getByRole("button", { name: "Play", exact: true });
   await expect(bar).toBeInViewport();
+  // Only what a reader does moves them, not the way to the place.
+  await page.waitForTimeout(700);
   await text(page).hover();
   await page.mouse.wheel(0, 500);
   await expect(bar).not.toBeInViewport();
@@ -91,4 +93,32 @@ test("on a phone the bars leave while reading on, and come back", async ({
   await page.getByRole("button", { name: "Back to library" }).focus();
   await page.keyboard.press("Tab");
   await expect(bar).toBeInViewport();
+});
+
+test("with the keyboard only, the player is a few steps from the text", async ({
+  page,
+}) => {
+  await page.goto("/app/#sample=alice");
+  await page.getByRole("button", { name: /II\. The Pool of Tears/ }).click();
+  await expect(
+    page.getByRole("heading", { name: /The Pool of Tears/, level: 1 }),
+  ).toBeInViewport();
+  const focused = page.locator(":focus");
+  await page.locator(".page").focus();
+  await page.keyboard.press("Tab");
+  await expect(focused).toHaveAccessibleName(/^Listen from here · 1$/);
+  // The arrows go from sentence to sentence, with the same tool.
+  await page.keyboard.press("Tab");
+  for (let i = 0; i < 12; i++) await page.keyboard.press("ArrowDown");
+  await expect(focused).toHaveAccessibleName(/^Bookmark .* · 13$/);
+  await expect(focused).toBeInViewport();
+  await page.keyboard.press("ArrowUp");
+  await expect(focused).toHaveAccessibleName(/ · 12$/);
+  let steps = 0;
+  while (!(await focused.evaluate((element) => !!element.closest(".player")))) {
+    await page.keyboard.press("Tab");
+    steps++;
+  }
+  // With the way back to the last place in between.
+  expect(steps).toBeLessThan(5);
 });

@@ -59,7 +59,15 @@ export default function DisplayMenu({ prefs, setPref, t }) {
   }, [open]);
   const size = TEXT_SIZES.indexOf(prefs.textSize);
   return (
-    <div className="popover-root" ref={root}>
+    <div
+      className="popover-root"
+      ref={root}
+      onBlur={({ relatedTarget }) => {
+        // The Tab key has led out of it.
+        if (relatedTarget && !root.current.contains(relatedTarget))
+          setOpen(false);
+      }}
+    >
       <button
         ref={button}
         className="icon-button"

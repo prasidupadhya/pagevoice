@@ -98,8 +98,8 @@ export default function PlayerBar({
             {waiting && (
               <LoaderCircle className="spin" size={14} aria-hidden="true" />
             )}
-            <span className="player-status">{statusText()}</span>
-            {!waiting && (
+            {!silent && <span className="player-status">{statusText()}</span>}
+            {!waiting && !(silent && summary) && (
               <span className="player-count">
                 {t(summary ? "timeLeft" : "leftInSection", {
                   time: timeText(secondsLeft, t),

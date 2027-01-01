@@ -2,7 +2,7 @@
 
 This page separates what PageVoice does today from what is planned. Nothing under
 **Planned** exists in the code. The repository has no Claude or Anthropic API
-integration, no API key handling, and no model calls.
+integration, no API key handling, and no calls to a model on a server.
 
 ## Available today
 
@@ -10,8 +10,11 @@ integration, no API key handling, and no model calls.
   paste a text. Scanned PDFs are read with on-device text recognition (English and
   Spanish), fetched the first time it is needed. 24 free books in eight
   languages come with the site.
-- Read with contents, pictures, bookmarks, themes, typeface, text size and line width,
-  and focus mode.
+- Read with contents, pictures, bookmarks, themes, typeface, text size, line width and
+  spacing, and focus mode.
+- Summaries of a section, the whole book, or the story so far: made of the book's own
+  sentences, or written in new words by a small model that runs on the device and is
+  downloaded only on request.
 - Listen with [voices](voices.md) in eight languages that run on your device. No text is
   sent anywhere. Speed, sleep timer, sentence-level control, own pronunciations, and
   export as MP3.
@@ -24,8 +27,8 @@ integration, no API key handling, and no model calls.
 Claude is the intended language model for the features below. None of them is
 implemented, and none will be shown as available until it is tested.
 
-1. **Deeper analysis.** Summaries of chapters and themes, and structure notes, each
-   built from passages the reader can open.
+1. **Deeper analysis.** More reliable summaries of chapters and themes, and structure
+   notes, each built from passages the reader can open.
 2. **Source-grounded questions.** Answers to questions about a book, with citations
    to the passages used. When the book does not support an answer, the answer should
    say so rather than guess.

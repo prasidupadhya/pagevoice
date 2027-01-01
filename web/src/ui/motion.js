@@ -12,15 +12,17 @@ export function animate(element, frames, options) {
   });
 }
 
-/** Slides the mark of a chosen option, a pseudo-element of it, over from the
- * option that was chosen before. */
+/** Slides the mark of a chosen option, a pseudo-element of it, over from where
+ * the mark is now: at the option that was chosen before, or on its way there. */
 export function slideMark(from, to, pseudoElement) {
-  if (!from || from === to) return;
+  if (!from || from === to || !to.animate) return;
+  const { transform } = getComputedStyle(from, pseudoElement),
+    { a, e, f } = new DOMMatrix(transform);
   animate(
     to,
     {
       transform: [
-        `translate(${from.offsetLeft - to.offsetLeft}px, ${from.offsetTop - to.offsetTop}px) scaleX(${from.offsetWidth / to.offsetWidth})`,
+        `translate(${from.offsetLeft - to.offsetLeft + e}px, ${from.offsetTop - to.offsetTop + f}px) scaleX(${(a * from.offsetWidth) / to.offsetWidth})`,
         "none",
       ],
     },

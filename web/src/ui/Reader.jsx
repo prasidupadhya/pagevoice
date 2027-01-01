@@ -11,6 +11,7 @@ import {
   ArrowLeft,
   ChevronUp,
   ChevronDown,
+  History,
   List,
   Search,
   X,
@@ -44,6 +45,8 @@ import { RATES } from "./prefs";
 import en from "../locales/en";
 
 const IDLE = { status: "idle" };
+// After this long, someone may not know any more what they have read.
+const LONG_AWAY = 3 * 24 * 3600 * 1000;
 // Where the bars lie over the text, and leave while the reader scrolls on.
 const SMALL = "(max-width: 819px), (max-width: 1099px) and (max-height: 520px)";
 const TABS = ["read", "summary", "search", "voice"];
@@ -53,6 +56,7 @@ const SHORTCUTS = [
   [["Shift ←", "Shift →"], "shortcutSection"],
   [["<", ">"], "shortcutSpeed"],
   [["B"], "shortcutBookmark"],
+  [["Tab", "↑", "↓"], "shortcutTools"],
   [["/", "Ctrl F"], "shortcutFind"],
   [["Enter", "Shift Enter"], "shortcutFindStep"],
   [["F"], "shortcutFocus"],
@@ -220,6 +224,7 @@ export default function Reader({
   focus,
   setFocus,
   display,
+  away,
   onBack,
   toast,
 }) {
@@ -274,6 +279,9 @@ export default function Reader({
       open: tab === "summary",
     }),
     summaryActions = useRef({}),
+    [recap, setRecap] = useState(
+      () => away > LONG_AWAY && summary.scopes.includes("sofar"),
+    ),
     spoken = playback.summary ? playback.row : undefined,
     until = summary.scope === "sofar" ? book.position : undefined,
     sections = useMemo(
@@ -444,6 +452,11 @@ export default function Reader({
     slideMark(marked.current, tabs.current[tab], "::after");
     marked.current = tabs.current[tab];
   }, [tab]);
+  useEffect(() => {
+    if (!recap) return;
+    const timer = setTimeout(() => setRecap(false), 60000);
+    return () => clearTimeout(timer);
+  }, [recap]);
   useEffect(() => {
     // The one after a sleep timer waits until listening goes on.
     if (!origin && !(awakeAt && listening)) return;
@@ -752,6 +765,27 @@ export default function Reader({
             onSection={setChapter}
             onRead={onRead}
           />
+          {recap && !wayBack && (
+            <div className="way-back">
+              <button
+                onClick={() => {
+                  setRecap(false);
+                  summary.setScope("sofar");
+                  setTab("summary");
+                }}
+              >
+                <History size={16} aria-hidden="true" />
+                <span>{t("recap")}</span>
+              </button>
+              <button
+                className="icon-button"
+                aria-label={t("dismiss")}
+                onClick={() => setRecap(false)}
+              >
+                <X size={16} />
+              </button>
+            </div>
+          )}
           {wayBack && (
             <div className="way-back">
               <button onClick={goBack}>
@@ -839,8 +873,15 @@ export default function Reader({
           )
         }
         onToggle={toggle}
-        // Nothing is written yet.
-        silent={inNewWords && !written.length && !listening}
+        // Nobody can read it, or there is no summary of it.
+        silent={
+          !voices.length ||
+          (tab === "summary" &&
+            !listening &&
+            (inNewWords
+              ? !written.length
+              : summary.ready && !summary.rows.length))
+        }
         onRate={setRate}
         onVoice={() => setTab("voice")}
         onSeek={(ch, s) => {

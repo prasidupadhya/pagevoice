@@ -65,13 +65,27 @@ export function useWriter({ book, api, sections, on }) {
           instance.postMessage({ id, ...request });
         });
     (async () => {
-      const { chapters, language, id } = book;
-      for (const chapter of sections) {
-        const passages = passagesOf(chapters[chapter]),
-          done = () => store.get(id)?.written?.[chapter] || [];
+      const { chapters, language, id } = book,
+        plan = sections.map((chapter) => ({
+          chapter,
+          passages: passagesOf(chapters[chapter]),
+          done: () => store.get(id)?.written?.[chapter] || [],
+        })),
+        total = plan.reduce((n, { passages }) => n + passages.length, 0),
+        started = Date.now();
+      let wrote = 0;
+      for (const { chapter, passages, done } of plan) {
         while (active && done().length < passages.length) {
-          const { sentence, end } = passages[done().length];
-          setAt({ chapter, done: done().length, total: passages.length });
+          const { sentence, end } = passages[done().length],
+            ready = plan.reduce((n, { done }) => n + done().length, 0);
+          setAt({
+            done: ready,
+            total,
+            // In seconds, once it is known how fast this device is.
+            left:
+              wrote > 1 &&
+              ((Date.now() - started) / wrote / 1000) * (total - ready),
+          });
           const text = await ask({
             text: chapters[chapter].sentences.slice(sentence, end).join(" "),
             language,
@@ -86,6 +100,7 @@ export function useWriter({ book, api, sections, on }) {
               ],
             },
           }));
+          wrote++;
         }
       }
       if (active) setAt(null);
