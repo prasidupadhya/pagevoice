@@ -7,6 +7,23 @@ import {
   books,
 } from "./helpers";
 
+test("the front page is not reloaded while the app is stored on a first visit", async ({
+  page,
+  context,
+}) => {
+  await page.goto("/");
+  await page.evaluate(() => (window.untouched = true));
+  const app = await context.newPage();
+  await app.goto("/app/");
+  await app.evaluate(() => navigator.serviceWorker.ready);
+  await app.waitForFunction(async () => {
+    const { active } = await navigator.serviceWorker.ready;
+    return active.state === "activated";
+  });
+  await page.waitForTimeout(500);
+  expect(await page.evaluate(() => window.untouched)).toBe(true);
+});
+
 test("reading, search and saved books work offline and send nothing anywhere", async ({
   page,
   context,
