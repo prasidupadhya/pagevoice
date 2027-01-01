@@ -44,11 +44,12 @@ self.addEventListener("install", (event) =>
 self.addEventListener("activate", (event) =>
   event.waitUntil(
     (async () => {
-      const pages = (await openPages()).filter((page) => !inReader(page));
-      if (!pages.length) return;
-      await self.clients.claim();
+      // Only pages that an earlier version served. There are none on a first
+      // visit, so the page is not reloaded under someone who is reading it.
+      const pages = await self.clients.matchAll({ type: "window" });
       // Not awaited: a page cannot load until this version is active.
-      for (const page of pages) page.navigate(page.url).catch(() => {});
+      for (const page of pages)
+        if (!inReader(page)) page.navigate(page.url).catch(() => {});
     })(),
   ),
 );
