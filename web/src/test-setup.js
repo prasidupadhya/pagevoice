@@ -13,6 +13,7 @@ Object.defineProperty(window, "matchMedia", {
   })),
   writable: true,
 });
+window.scrollTo = () => {};
 HTMLDialogElement.prototype.showModal = function () {
   this.setAttribute("open", "");
 };

@@ -21,8 +21,11 @@ three are self-hosted, under the SIL Open Font License.
 
 ## Alignment
 
-- On the public pages every section has the same three columns, so text starts on one of
-  three lines. On a phone there is one.
+- Every page but the reader has one column (`--page`), and the public pages and the empty
+  library have the same three columns in it, so text starts on one of three lines. On a
+  phone there is one.
+- The top (`.masthead`) is the same on all of them. The name does not move between the
+  front page and the app: it stays while the old page fades out and the new one fades in.
 - In the reader, the bar, the contents and the player start and end on the same two
   lines (`--inset`). Tabs and play button are centred in the window. An icon button is
   wider than its icon, so it moves out until the icon is on the line.

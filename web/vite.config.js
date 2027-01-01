@@ -145,6 +145,20 @@ export default defineConfig(({ command }) => ({
         ],
       },
     }),
+    {
+      // The browser shows the app once it is drawn, not an empty page before it.
+      name: "draw-before-showing",
+      transformIndexHtml: {
+        order: "post",
+        handler: (html, { path }) =>
+          path.startsWith("/app/")
+            ? html.replace(
+                '<script type="module" crossorigin',
+                '$& blocking="render"',
+              )
+            : html,
+      },
+    },
     ...(command === "build"
       ? [
           {
