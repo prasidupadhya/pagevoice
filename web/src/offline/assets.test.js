@@ -7,6 +7,7 @@ import {
   removeOldAssets,
   guardInferenceFetch,
   ASSET_CACHE,
+  cachedResponse,
 } from "./assets";
 import models from "./model-assets.json";
 beforeEach(() => vi.stubGlobal("Blob", Blob));
@@ -33,6 +34,44 @@ it("deletes cached files of voices that are no longer used", async () => {
   expect(remove.mock.calls).toEqual([
     ["https://huggingface.co/old/model.onnx"],
   ]);
+});
+it("keeps a file that is too large for Safari in pieces, and deletes them together", async () => {
+  vi.stubGlobal("crypto", webcrypto);
+  const cache = memoryCache(),
+    body = new Uint8Array(100e6 + 5).fill(7),
+    url = "https://static.example/large";
+  cache.cache.keys = async () =>
+    [...cache.entries.keys()].map((url) => ({ url }));
+  vi.stubGlobal("caches", cache);
+  MODEL_GROUPS.test = {
+    files: [
+      {
+        url,
+        size: body.length,
+        sha256: createHash("sha256").update(body).digest("hex"),
+      },
+    ],
+  };
+  try {
+    const manager = new AssetManager({
+      fetcher: async () => new Response(body),
+      cacheStorage: cache,
+      storage: {},
+    });
+    await manager.install("test");
+    expect([...cache.entries.keys()]).toEqual([
+      `${url}?piece=0`,
+      `${url}?piece=1`,
+      url,
+    ]);
+    expect((await manager.status("test")).ready).toBe(true);
+    const whole = await (await cachedResponse(url)).blob();
+    expect(whole.size).toBe(body.length);
+    await manager.remove("test");
+    expect(cache.entries.size).toBe(0);
+  } finally {
+    delete MODEL_GROUPS.test;
+  }
 });
 it("downloads only fixed GET files, validates size/hash, then uses cache without another download", async () => {
   vi.stubGlobal("crypto", webcrypto);

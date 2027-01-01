@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { Bookmark, X } from "lucide-react";
 import { timeText } from "../offline/format";
+import { useLeaving } from "./motion";
 
 /** The contents list: a column beside the page, or a drawer over it. */
 export default function Contents({
@@ -14,7 +15,9 @@ export default function Contents({
   onClose,
   onShow,
 }) {
-  const root = useRef(null);
+  const root = useRef(null),
+    shown = useLeaving(open, root),
+    leaving = shown && !open;
   useEffect(() => {
     root.current
       ?.querySelector('[aria-current="page"]')
@@ -51,17 +54,22 @@ export default function Contents({
     ]
       .filter(Boolean)
       .join(" · ");
-  if (drawer && !open) return null;
+  if (drawer && !shown) return null;
   return (
     <>
-      {open && (
-        <div className="backdrop" aria-hidden="true" onClick={onClose} />
+      {shown && (
+        <div
+          className={`backdrop ${leaving ? "is-leaving" : ""}`}
+          aria-hidden="true"
+          onClick={onClose}
+        />
       )}
       <nav
         ref={root}
         role={open ? "dialog" : undefined}
         aria-modal={open ? "true" : undefined}
-        className={`contents ${open ? "is-drawer" : ""}`}
+        inert={leaving}
+        className={`contents ${shown ? "is-drawer" : ""} ${leaving ? "is-leaving" : ""}`}
         aria-label={t("chapters")}
       >
         <div className="contents-heading">

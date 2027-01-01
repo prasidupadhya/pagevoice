@@ -42,7 +42,7 @@ test("listening starts at the selected chapter after a sentence or two, prepares
     .locator(".contents")
     .getByRole("button", { name: /^3 Chapter 3/ })
     .click();
-  await sentenceTool(page, "Listen from here");
+  await sentenceTool(page, "Listen from here", 1, 3);
   let smallestPlaying = Infinity,
     previousAtStart;
   await expect

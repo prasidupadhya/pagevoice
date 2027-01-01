@@ -259,6 +259,9 @@ button,
   -webkit-tap-highlight-color: transparent;
   transition:
     background-color 140ms,
+    border-color 140ms,
+    color 140ms,
+    opacity 140ms,
     transform 140ms var(--ease);
 }
 button svg {

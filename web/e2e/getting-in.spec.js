@@ -105,7 +105,7 @@ test("a saved web page opens as its article, and can be read again", async ({
   await expect(
     page.getByRole("heading", { name: "Tides", level: 1 }),
   ).toBeVisible();
-  await expect(page.locator(".page-text")).toHaveText(
+  await expect(page.locator(".page-text p")).toHaveText(
     /^\s*They come and go\./u,
   );
   const [book] = await books(page);

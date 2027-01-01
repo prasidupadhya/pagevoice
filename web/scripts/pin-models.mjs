@@ -53,6 +53,20 @@ const definitions = {
       ],
     ]),
   ),
+  // Writes summaries: a language model of 1.7 billion weights, each of them -1, 0
+  // or 1.
+  bonsai: [
+    [
+      "onnx-community/Ternary-Bonsai-1.7B-ONNX",
+      "8beb5ca724ad1489e02c7834d065cfce1a759628",
+      {
+        "tokenizer.json": "tokenizer.json",
+        "tokenizer_config.json": "tokenizer_config.json",
+        "model_q2f16.onnx": "onnx/model_q2f16.onnx",
+        "model_q2f16.onnx_data": "onnx/model_q2f16.onnx_data",
+      },
+    ],
+  ],
 };
 const manifest = {};
 for (const [name, sources] of Object.entries(definitions)) {

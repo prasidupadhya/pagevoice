@@ -1,18 +1,20 @@
-import { memo, useEffect, useMemo, useRef, useState } from "react";
-import { useVirtualizer } from "@tanstack/react-virtual";
 import {
-  Bookmark,
-  ChevronLeft,
-  ChevronRight,
-  PenLine,
-  Play,
-} from "lucide-react";
+  memo,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { useVirtualizer } from "@tanstack/react-virtual";
+import { Bookmark, PenLine, Play } from "lucide-react";
 import { paragraphsOf, picturesOf } from "../browser/paragraphs";
 import { titleParts } from "../browser/titles";
 import { highlightParts } from "./find";
+import { animate, moves } from "./motion";
 import Picture from "./Picture";
+import { MEASURES, SPACINGS } from "./prefs";
 
-const MEASURES = { narrow: "28em", medium: "34em", wide: "42em" };
 const TOOLS_WIDTH = 250;
 
 const marked = (text, query) =>
@@ -21,6 +23,46 @@ const marked = (text, query) =>
         part.match ? <mark key={i}>{part.text}</mark> : part.text,
       )
     : text;
+
+/** What stands on the page from top to bottom: the title of each section, and
+ * below it a row for each of its paragraphs. */
+const rowsOf = (chapters) =>
+  chapters.flatMap((section, chapter) => {
+    const paragraphs = paragraphsOf(section),
+      pictures = picturesOf(section, paragraphs);
+    return [
+      { chapter, heads: true },
+      ...paragraphs.map(([first, end], i) => ({
+        chapter,
+        first,
+        end,
+        above: pictures.get(i),
+        below: i === paragraphs.length - 1 ? pictures.get(i + 1) : undefined,
+      })),
+    ];
+  });
+
+const Title = memo(function Title({ section, part, lit }) {
+  const { number, name } = titleParts(section.title),
+    mark = lit ? "lit" : undefined;
+  return (
+    <header>
+      {part && (
+        <p className="page-part">
+          <span className={mark}>{part}</span>
+        </p>
+      )}
+      <h1 aria-label={number && section.title}>
+        {number && (
+          <span className="page-number">
+            <span className={mark}>{number}</span>{" "}
+          </span>
+        )}
+        <span className={mark}>{name}</span>
+      </h1>
+    </header>
+  );
+});
 
 const Paragraph = memo(function Paragraph({
   chapter,
@@ -48,7 +90,7 @@ const Paragraph = memo(function Paragraph({
       "data-below",
       line.top - element.closest(".page").getBoundingClientRect().top < 56,
     );
-    actions.current.activate(s);
+    actions.current.activate({ chapter, sentence: s });
   };
   return (
     <p>
@@ -83,7 +125,7 @@ const Paragraph = memo(function Paragraph({
             <span className="sentence-tools">
               <button
                 aria-label={`${labels.listenHere} · ${s + 1}`}
-                onClick={() => actions.current.listen(s)}
+                onClick={() => actions.current.listen(chapter, s)}
               >
                 <Play size={14} fill="currentColor" aria-hidden="true" />
                 {labels.listenHere}
@@ -92,14 +134,14 @@ const Paragraph = memo(function Paragraph({
                 aria-label={`${labels.bookmark} · ${s + 1}`}
                 title={labels.bookmark}
                 aria-pressed={saved}
-                onClick={() => actions.current.bookmark(s)}
+                onClick={() => actions.current.bookmark(chapter, s)}
               >
                 <Bookmark size={16} fill={saved ? "currentColor" : "none"} />
               </button>
               <button
                 aria-label={`${labels.editSentence} · ${s + 1}`}
                 title={labels.editSentence}
-                onClick={() => actions.current.edit(s)}
+                onClick={() => actions.current.edit(chapter, s)}
               >
                 <PenLine size={16} />
               </button>
@@ -112,8 +154,8 @@ const Paragraph = memo(function Paragraph({
   );
 });
 
-/** One section of the book, set in paragraphs. Only those near the viewport are
- * rendered. `target` is the sentence to bring into view. */
+/** The book as one page that scrolls from its first section to its last. Only
+ * what is near the viewport is rendered. `target` is the place to bring into view. */
 export default function Page({
   book,
   chapter,
@@ -126,38 +168,38 @@ export default function Page({
   onListen,
   onBookmark,
   onEdit,
-  onShow,
+  onSection,
   onRead,
 }) {
   const [active, setActive] = useState(null),
-    [headingHeight, setHeadingHeight] = useState(0);
+    [width, setWidth] = useState(0);
   const scroll = useRef(null),
-    heading = useRef(null),
+    article = useRef(null),
     followed = useRef(null),
-    settled = useRef(false),
+    place = useRef(target),
+    arriving = useRef(null),
     actions = useRef({});
-  const section = book.chapters[chapter],
-    { sentences } = section,
-    paragraphs = useMemo(() => paragraphsOf(section), [section]),
-    pictures = useMemo(
-      () => picturesOf(section, paragraphs),
-      [section, paragraphs],
-    ),
-    { number, name } = titleParts(section.title);
+  const rows = useMemo(() => rowsOf(book.chapters), [book.chapters]),
+    letters =
+      2 *
+      Math.min(
+        (innerWidth - 32) / prefs.textSize,
+        parseFloat(MEASURES[prefs.width]),
+      );
   const virtual = useVirtualizer({
-    count: paragraphs.length,
+    count: rows.length,
     getScrollElement: () => scroll.current,
     estimateSize: (i) => {
-      const [first, end] = paragraphs[i],
-        lines = sentences
-          .slice(first, end)
-          .join(" ")
-          .split("\n")
-          .reduce((n, line) => n + Math.ceil(line.length / 68), 0);
-      return prefs.textSize * (1.7 * lines + 0.9);
+      const { chapter, heads, first, end } = rows[i];
+      if (heads) return prefs.textSize * 9;
+      const lines = book.chapters[chapter].sentences
+        .slice(first, end)
+        .join(" ")
+        .split("\n")
+        .reduce((n, line) => n + Math.ceil(line.length / letters), 0);
+      return prefs.textSize * (SPACINGS[prefs.spacing] * lines + 0.95);
     },
-    overscan: 4,
-    scrollMargin: headingHeight,
+    overscan: 5,
   });
   const labels = useMemo(
     () => ({
@@ -169,114 +211,164 @@ export default function Page({
   );
   actions.current = {
     activate: setActive,
-    listen: (s) => {
+    listen: (ch, s) => {
       setActive(null);
-      onListen(chapter, s);
+      onListen(ch, s);
     },
-    bookmark: (s) => onBookmark(chapter, s),
-    edit: (s) => onEdit(chapter, s),
+    bookmark: onBookmark,
+    edit: onEdit,
   };
-  const spoken =
-    ["playing", "paused", "starting"].includes(playback.status) &&
-    playback.row?.chapter === chapter
-      ? playback.row.sentence
-      : -1;
+  const spoken = ["playing", "paused", "starting"].includes(playback.status)
+      ? playback.row
+      : null,
+    // The section's title is read before its first sentence.
+    announcing = spoken?.sentence === 0 && playback.time < playback.lead;
 
-  // The section's title is read before its first sentence.
-  const announcing = spoken === 0 && playback.time < playback.lead;
-
-  const elementOf = (s) =>
-    scroll.current?.querySelector(`[data-sentence="${chapter}:${s}"]`);
-  /** Where a sentence starts, as a fraction of the page's visible height. */
+  /** The part of the page that the bars do not cover. */
+  const view = () => {
+    const { top, height } = scroll.current.getBoundingClientRect(),
+      { paddingTop, paddingBottom } = getComputedStyle(scroll.current),
+      above = parseFloat(paddingTop) || 0;
+    return {
+      top: top + above,
+      height: height - above - (parseFloat(paddingBottom) || 0),
+    };
+  };
+  // A section begins with its title, unless the line itself is meant.
+  const titled = ({ sentence, line }) => !sentence && !line,
+    elementOf = (at) =>
+      scroll.current?.querySelector(
+        titled(at)
+          ? `[data-title="${at.chapter}"]`
+          : `[data-sentence="${at.chapter}:${at.sentence}"]`,
+      );
+  /** Where a place starts, as a fraction of the page's visible height. */
   const heightOf = (element) => {
-    const view = scroll.current.getBoundingClientRect();
-    return (element.getClientRects()[0].top - view.top) / view.height;
+    const { top, height } = view();
+    return (element.getClientRects()[0].top - top) / height;
+  };
+  const firstInView = () => {
+    const top = view().top + 8;
+    return [...scroll.current.querySelectorAll("[data-sentence]")].find(
+      (s) => [...s.getClientRects()].at(-1)?.bottom > top,
+    );
+  };
+
+  /** Puts a place at a height of the page. Rows have estimated heights until they
+   * are rendered, so the position is corrected until it holds still. */
+  const bring = (to, at) => {
+    const index = rows.findIndex(
+      (row) =>
+        row.chapter === to.chapter &&
+        (titled(to) ? row.heads : to.sentence < row.end),
+    );
+    let passes = 0,
+      calm = 0;
+    cancelAnimationFrame(arriving.current);
+    const step = () => {
+      const page = scroll.current,
+        before = page.scrollTop,
+        element = elementOf(to);
+      if (element)
+        page.scrollTop +=
+          (heightOf(element) - (titled(to) ? 0 : at)) * view().height;
+      else page.scrollTop = virtual.getOffsetForIndex(index, "start")?.[0] ?? 0;
+      calm = element && Math.abs(page.scrollTop - before) < 1 ? calm + 1 : 0;
+      arriving.current =
+        calm < 5 && ++passes < 60 ? requestAnimationFrame(step) : null;
+    };
+    arriving.current = requestAnimationFrame(step);
   };
 
   // Arrow and page keys scroll the text without a click first.
   useEffect(() => {
     if (document.activeElement === document.body)
       scroll.current.focus({ preventScroll: true });
-  }, []);
-  useEffect(() => {
     const observer = new ResizeObserver(([entry]) =>
-      setHeadingHeight(entry.target.offsetHeight),
+      setWidth(entry.contentRect.width),
     );
-    observer.observe(heading.current);
-    return () => observer.disconnect();
+    observer.observe(article.current);
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(arriving.current);
+    };
   }, []);
 
-  // Bring the target into view. Paragraph heights are estimates until they are
-  // rendered, so the position is corrected over a few frames.
   useEffect(() => {
-    const { sentence, align } = target;
-    settled.current = false;
-    let frame,
-      passes = 0;
-    const settle = () => {
-      const element = elementOf(sentence);
-      if (sentence === 0 && align === "start") scroll.current.scrollTop = 0;
-      else if (element)
-        scroll.current.scrollTop +=
-          (heightOf(element) - (align === "start" ? 0.06 : 0.35)) *
-          scroll.current.clientHeight;
-      else
-        virtual.scrollToIndex(
-          paragraphs.findIndex(([, end]) => sentence < end),
-          { align },
-        );
-      if (++passes < 6) frame = requestAnimationFrame(settle);
-      else settled.current = true;
-    };
-    frame = requestAnimationFrame(settle);
-    return () => cancelAnimationFrame(frame);
+    const element = elementOf(target),
+      height = element ? heightOf(element) : -1;
+    if (height < 0 || height > 1)
+      animate(article.current, { opacity: [0, 1] }, { duration: 200 });
+    place.current = target;
+    bring(target, target.align === "start" ? 0.06 : 0.35);
   }, [target]);
+
+  // The same sentence stays at the top when the text is set in another way.
+  const setting = [
+      prefs.textSize,
+      prefs.font,
+      prefs.width,
+      prefs.spacing,
+      width,
+    ],
+    set = useRef(setting);
+  useLayoutEffect(() => {
+    const first = !set.current.at(-1);
+    set.current = setting;
+    if (!first && arriving.current === null) bring(place.current, 0.02);
+  }, setting);
 
   // Follow the voice down the page, unless the reader has scrolled away from it.
   useEffect(() => {
-    if (spoken < 0 || playback.status === "paused") return;
+    if (!spoken || playback.status === "paused") return;
     const last = followed.current,
-      previous = last !== null && elementOf(last),
-      away =
-        last !== null &&
-        (!previous || Math.abs(heightOf(previous) - 0.5) > 0.6);
+      previous = last && elementOf(last);
     followed.current = spoken;
-    const element = elementOf(spoken);
-    if (away || !element) return;
+    if (last && (!previous || Math.abs(heightOf(previous) - 0.5) > 0.6)) return;
+    const element = elementOf(spoken),
+      aim = spoken.sentence ? 0.3 : 0;
+    if (!element) return bring(spoken, aim);
     const height = heightOf(element);
-    if (height > 0.12 && height < 0.7) return;
+    if (height > (spoken.sentence ? 0.12 : 0) - 0.01 && height < aim + 0.4)
+      return;
     scroll.current.scrollBy({
-      top: (height - 0.3) * scroll.current.clientHeight,
-      behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
-        ? "auto"
-        : "smooth",
+      top: (height - aim) * view().height,
+      behavior: moves() ? "smooth" : "auto",
     });
-  }, [spoken, playback.status]);
+  }, [spoken?.id, playback.status]);
 
   // Remember the first sentence on the page while reading without audio.
   useEffect(() => {
     const element = scroll.current;
-    let timer;
-    const save = () => {
-      clearTimeout(timer);
-      timer = setTimeout(() => {
-        if (!settled.current) return;
-        const top = element.getBoundingClientRect().top + 8,
-          first = [...element.querySelectorAll("[data-sentence]")].find(
-            (s) => [...s.getClientRects()].at(-1)?.bottom > top,
-          );
-        if (first)
-          onRead(chapter, Number(first.dataset.sentence.split(":")[1]));
-      }, 700);
+    let timer, saving;
+    const note = () => {
+      if (arriving.current !== null) return;
+      const first = firstInView()?.dataset.sentence.split(":").map(Number);
+      if (!first) return;
+      place.current = { chapter: first[0], sentence: first[1], line: true };
+      saving = setTimeout(() => onRead(...first), 500);
     };
-    element.addEventListener("scroll", save, { passive: true });
+    const moved = () => {
+      clearTimeout(timer);
+      clearTimeout(saving);
+      timer = setTimeout(note, 150);
+    };
+    element.addEventListener("scroll", moved, { passive: true });
     return () => {
       clearTimeout(timer);
-      element.removeEventListener("scroll", save);
+      clearTimeout(saving);
+      element.removeEventListener("scroll", moved);
     };
-  }, [chapter, onRead]);
+  }, [onRead]);
 
-  const items = virtual.getVirtualItems();
+  // The section that the reader has scrolled to.
+  const offset = (virtual.scrollOffset || 0) + innerHeight * 0.15,
+    here = rows[virtual.getVirtualItemForOffset(offset)?.index]?.chapter;
+  useEffect(() => {
+    if (arriving.current === null && here !== undefined && here !== chapter)
+      onSection(here);
+  }, [here]);
+
   return (
     <div
       className="page"
@@ -286,6 +378,7 @@ export default function Page({
       style={{
         "--reading-size": `${prefs.textSize}px`,
         "--measure": MEASURES[prefs.width],
+        "--spacing": SPACINGS[prefs.spacing],
       }}
       onKeyDown={(e) => {
         if (e.key === "Escape" && active !== null) {
@@ -294,91 +387,72 @@ export default function Page({
         }
       }}
     >
-      <article>
-        <header ref={heading}>
-          {section.part && (
-            <p className="page-part">
-              <span className={announcing ? "lit" : undefined}>
-                {section.part}
-              </span>
-            </p>
-          )}
-          <h1 aria-label={number && section.title}>
-            {number && (
-              <span className="page-number">
-                <span className={announcing ? "lit" : undefined}>
-                  {number}
-                </span>{" "}
-              </span>
-            )}
-            <span className={announcing ? "lit" : undefined}>{name}</span>
-          </h1>
-        </header>
+      <article ref={article}>
         <div
           className="page-text"
           style={{ height: virtual.getTotalSize() }}
           lang={book.language}
-          dir="auto"
         >
-          {items.map(({ index, start }) => {
-            const [first, end] = paragraphs[index],
-              within = (s) => (s >= first && s < end ? s : -1);
+          {virtual.getVirtualItems().map(({ index, start }) => {
+            const {
+                chapter: ch,
+                heads,
+                first,
+                end,
+                above,
+                below,
+              } = rows[index],
+              section = book.chapters[ch],
+              within = (at) =>
+                at?.chapter === ch && at.sentence >= first && at.sentence < end
+                  ? at.sentence
+                  : -1;
             return (
               <div
                 key={index}
                 className="paragraph"
+                dir="auto"
                 data-index={index}
+                data-title={heads ? ch : undefined}
                 ref={virtual.measureElement}
-                style={{ transform: `translateY(${start - headingHeight}px)` }}
+                style={{ transform: `translateY(${start}px)` }}
               >
-                {pictures.get(index)?.map((image) => (
-                  <Picture key={image.path} book={book} {...image} />
-                ))}
-                <Paragraph
-                  chapter={chapter}
-                  section={section}
-                  first={first}
-                  end={end}
-                  speaking={announcing ? -1 : within(spoken)}
-                  active={active === null ? -1 : within(active)}
-                  found={
-                    match?.chapter === chapter ? within(match.sentence) : -1
-                  }
-                  bookmarks={book.bookmarks}
-                  query={query}
-                  labels={labels}
-                  actions={actions}
-                />
-                {index === paragraphs.length - 1 &&
-                  pictures
-                    .get(index + 1)
-                    ?.map((image) => (
+                {heads ? (
+                  <Title
+                    section={section}
+                    part={
+                      section.part !== book.chapters[ch - 1]?.part &&
+                      section.part
+                    }
+                    lit={announcing && spoken.chapter === ch}
+                  />
+                ) : (
+                  <>
+                    {above?.map((image) => (
                       <Picture key={image.path} book={book} {...image} />
                     ))}
+                    <Paragraph
+                      chapter={ch}
+                      section={section}
+                      first={first}
+                      end={end}
+                      speaking={announcing ? -1 : within(spoken)}
+                      active={within(active)}
+                      found={within(match)}
+                      bookmarks={book.bookmarks}
+                      query={query}
+                      labels={labels}
+                      actions={actions}
+                    />
+                    {below?.map((image) => (
+                      <Picture key={image.path} book={book} {...image} />
+                    ))}
+                  </>
+                )}
               </div>
             );
           })}
         </div>
-        <nav className="page-turn" aria-label={t("pageTurn")}>
-          {[
-            [chapter - 1, "previousChapter", ChevronLeft],
-            [chapter + 1, "nextChapter", ChevronRight],
-          ].map(([to, label, Icon]) =>
-            book.chapters[to] ? (
-              <button key={label} onClick={() => onShow(to)}>
-                <Icon size={18} aria-hidden="true" />
-                <span>
-                  <small>{t(label)}</small>
-                  <span className="page-turn-title">
-                    {book.chapters[to].title}
-                  </span>
-                </span>
-              </button>
-            ) : (
-              <span key={label} />
-            ),
-          )}
-        </nav>
       </article>
     </div>
   );

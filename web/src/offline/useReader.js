@@ -20,6 +20,9 @@ import { downloadBlob, errorCode, fileName, progressOf } from "./format";
 import { loadZip } from "./backup";
 import { SAMPLES, voicesFor } from "./voices";
 
+/** The id under which text made from a book is read aloud. */
+export const textId = (book) => `${book.id}.text`;
+
 export function useReader() {
   const [books, setBooks] = useState([]),
     [loading, setLoading] = useState(true),
@@ -62,7 +65,13 @@ export function useReader() {
       // Also when the voice runs into a part without audio, or goes back to one.
       onNeed: (id, { chapter, sentence }) =>
         queue
-          .prepare(id, chapter, sentence, refs.current.saving ? 10 : undefined)
+          .prepare(
+            id,
+            chapter,
+            sentence,
+            refs.current.saving ? 10 : undefined,
+            player.only,
+          )
           .catch((e) => {
             showError(errorCode(e));
             // Without new audio the player would wait forever.
@@ -312,7 +321,9 @@ export function useReader() {
         characters,
         manualSpeakers,
         prepared: {},
+        written: null,
         bookmarks: [...new Set((book.bookmarks || []).map(moved))],
+        awakeAt: null,
         position: progressOf(book)
           ? find(book.position)
           : { chapter: parsed.startChapter, sentence: 0 },
@@ -340,6 +351,7 @@ export function useReader() {
     const { player, queue, store } = refs.current,
       book = store.get(id),
       { status, target, row } = player.state || {},
+      { only } = player,
       place =
         player.bookId === id &&
         ["playing", "starting", "buffering"].includes(status) &&
@@ -367,7 +379,7 @@ export function useReader() {
         return { prepared };
       });
     }
-    if (place) await listen(id, place.chapter, place.sentence);
+    if (place) await listen(id, place.chapter, place.sentence, only);
   }
   async function changeLanguage(id, language) {
     refs.current.queue.stop(id);
@@ -411,7 +423,7 @@ export function useReader() {
     voicesFor(VOICES, book.language).some((v) => v.id === book.settings.voice)
       ? book.settings.voice
       : defaultVoice(book.language);
-  async function listen(id, chapter, sentence) {
+  async function listen(id, chapter, sentence, only) {
     showError(null);
     const book = refs.current.store.get(id),
       voice = narrationVoice(book);
@@ -421,7 +433,7 @@ export function useReader() {
     }
     if (voice !== book.settings.voice)
       await update(id, { settings: { ...book.settings, voice } });
-    await refs.current.player.start(id, chapter, sentence);
+    await refs.current.player.start(id, chapter, sentence, only);
   }
   /** Makes the next sentences of an open book, so that Play answers at once.
    * Only with a voice that is already on this device. */
@@ -436,19 +448,49 @@ export function useReader() {
     if (!queue.running && !readyToPlay(store.get(id), chapter, sentence))
       await queue.prepare(id, chapter, sentence, 3);
   }
-  function togglePlayback(book) {
+  /** Plays or pauses the book, or the summary of it that is open. */
+  function togglePlayback(book, summary) {
     const { player } = refs.current,
       status = playback.bookId === book.id ? playback.status : "idle",
-      paused = ["paused", "gesture"].includes(status);
+      paused =
+        ["paused", "gesture"].includes(status) &&
+        !!summary === playback.summary;
     if (["playing", "starting", "buffering"].includes(status)) player.pause();
     else if (paused && player.url) player.resume();
     else {
       // Without a loaded sentence, listening again also restarts preparation,
       // which may have been paused or have failed.
       const { chapter, sentence } =
-        (paused && playback.target) || book.position;
-      listen(book.id, chapter, sentence).catch((e) => showError(errorCode(e)));
+        (paused && playback.target) || summary?.rows[0] || book.position;
+      listen(book.id, chapter, sentence, summary?.only).catch((e) =>
+        showError(errorCode(e)),
+      );
     }
+  }
+  /** Plays or pauses text that was made from a book, such as a written summary.
+   * It is a book of its own, which is not on the shelf and is kept nowhere. */
+  async function toggleText(book, chapters) {
+    const { store } = refs.current,
+      id = textId(book);
+    if (
+      playback.bookId === id &&
+      !["idle", "finished"].includes(playback.status)
+    )
+      return togglePlayback(store.get(id));
+    await store.purge(id);
+    await store.add(
+      {
+        id,
+        madeFrom: book.id,
+        title: book.title,
+        language: book.language,
+        settings: book.settings,
+        chapters,
+        analysis: { sections: [] },
+      },
+      false,
+    );
+    togglePlayback(store.get(id));
   }
   async function preview(
     book,
@@ -603,6 +645,7 @@ export function useReader() {
     await update(id, {
       chapters,
       prepared,
+      written: { ...book.written, [chapter]: undefined },
       characters,
       manualSpeakers,
       bookmarks: (book.bookmarks || []).map(remap),
@@ -669,6 +712,7 @@ export function useReader() {
     listen,
     warm,
     togglePlayback,
+    toggleText,
     preview,
     saveAudio,
     cancelSaving,

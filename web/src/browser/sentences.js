@@ -3,7 +3,7 @@ const SHORTENED = Object.fromEntries(
   Object.entries({
     en: "mr mrs ms dr prof rev st jr sr vs no fig pp vol",
     es: "sr sra srta dr dra prof profa d dña ud uds núm num pág págs pag pags art arts vol fig aprox",
-    fr: "m mm mme mlle dr pr st ste p pp chap art vol fig éd av apr",
+    fr: "m mm mme mlle mr mrs dr pr st ste p pp chap art vol fig éd av apr",
     de: "hr fr dr prof st nr bd s abb vgl bzw ca evtl ggf geb gest kap str hrsg sog",
     it: "sig sigg sigra dott prof avv ing on art pag pagg cap vol fig n",
     hi: "डॉ प्रो पं नं पृ रु सं ई मि कि श्री",

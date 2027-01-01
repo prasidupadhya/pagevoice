@@ -2,6 +2,7 @@ import {
   useCallback,
   useDeferredValue,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -24,8 +25,13 @@ import Contents from "./Contents";
 import SearchPanel from "./SearchPanel";
 import VoicePanel from "./VoicePanel";
 import PlayerBar from "./PlayerBar";
+import Summary, { TimeLine, WriterLine } from "./Summary";
+import { secondsIn, spokenSections, writtenIn } from "../browser/written";
+import { useSummary } from "./useSummary";
 import { fold, findMatches, MIN_QUERY } from "./find";
 import { STRUCTURE } from "../browser/paragraphs";
+import { textId } from "../offline/useReader";
+import { useWriter } from "../offline/useWriter";
 import { voicesFor } from "../offline/voices";
 import {
   errorCode,
@@ -33,10 +39,14 @@ import {
   sectionSeconds,
   timeText,
 } from "../offline/format";
+import { slideMark } from "./motion";
 import { RATES } from "./prefs";
 import en from "../locales/en";
 
-const TABS = ["read", "search", "voice"];
+const IDLE = { status: "idle" };
+// Where the bars lie over the text, and leave while the reader scrolls on.
+const SMALL = "(max-width: 819px), (max-width: 1099px) and (max-height: 520px)";
+const TABS = ["read", "summary", "search", "voice"];
 const SHORTCUTS = [
   [["Space"], "shortcutPlay"],
   [["←", "→"], "shortcutSentence"],
@@ -59,6 +69,26 @@ function useMediaQuery(query) {
     return () => list.removeEventListener("change", change);
   }, [query]);
   return matches;
+}
+
+/** Whether the reader is on the way down the page. The way up, or a jump to
+ * another place, brings the bars back. */
+function useScrollingOn(small, ...places) {
+  const [on, setOn] = useState(false),
+    last = useRef({ top: 0, from: 0 });
+  useEffect(() => {
+    setOn(false);
+    last.current.from = performance.now() + 600;
+  }, places);
+  const onScroll = ({ target }) => {
+    const { scrollTop: top, scrollHeight, clientHeight } = target,
+      moved = top - last.current.top;
+    if (Math.abs(moved) < 12) return;
+    last.current.top = top;
+    if (performance.now() < last.current.from) return;
+    setOn(moved > 0 && top > 60 && top + clientHeight < scrollHeight - 60);
+  };
+  return [on && small, small ? onScroll : undefined];
 }
 
 function FindBar({ t, query, setQuery, count, index, onStep, onClose, field }) {
@@ -194,10 +224,7 @@ export default function Reader({
   toast,
 }) {
   const [chapter, setChapter] = useState(book.position.chapter),
-    [target, setTarget] = useState({
-      sentence: book.position.sentence,
-      align: "start",
-    }),
+    [target, setTarget] = useState({ ...book.position, align: "start" }),
     [tab, setTab] = useState("read"),
     [drawer, setDrawer] = useState(false),
     [help, setHelp] = useState(false),
@@ -209,14 +236,18 @@ export default function Reader({
     [origin, setOrigin] = useState(null);
   const findField = useRef(null),
     tabs = useRef({}),
-    spokenChapter = useRef(null);
+    root = useRef(null);
   const narrow = useMediaQuery("(max-width: 1099px)"),
     compact = narrow || focus;
-  const playback =
-      api.playback.bookId === book.id ? api.playback : { status: "idle" },
-    preparation =
-      api.preparation.bookId === book.id ? api.preparation : { status: "idle" },
-    position = playback.row || book.position,
+  // A summary in new words is read aloud as a text of its own.
+  const ids = [book.id, textId(book)],
+    playsText = api.playback.bookId === ids[1],
+    playback = ids.includes(api.playback.bookId)
+      ? { ...api.playback, summary: api.playback.summary || playsText }
+      : IDLE,
+    preparation = ids.includes(api.preparation.bookId) ? api.preparation : IDLE,
+    // The summary is read aloud without moving the place in the book.
+    position = (!playback.summary && playback.row) || book.position,
     listening = ["playing", "starting", "buffering"].includes(playback.status);
   // Listening time: of each section, and from here to the end of the book.
   const seconds = useMemo(
@@ -236,6 +267,49 @@ export default function Reader({
           : n,
       sectionLeft,
     );
+  const summary = useSummary({
+      book,
+      chapter,
+      rate: prefs.rate,
+      open: tab === "summary",
+    }),
+    summaryActions = useRef({}),
+    spoken = playback.summary ? playback.row : undefined,
+    until = summary.scope === "sofar" ? book.position : undefined,
+    sections = useMemo(
+      () =>
+        summary.scope === "chapter"
+          ? [chapter]
+          : [...book.chapters.keys()].filter(
+              (c) =>
+                !["front_matter", "back_matter"].includes(
+                  book.analysis.sections[c]?.kind,
+                ) && !(c > until?.chapter),
+            ),
+      [summary.scope, chapter, until?.chapter, book.chapters],
+    ),
+    writer = useWriter({
+      book,
+      api,
+      sections,
+      on: tab === "summary" && prefs.summary === "written",
+    }),
+    inNewWords = tab === "summary" && writer.can && prefs.summary === "written",
+    written = useMemo(
+      () => writtenIn(book, sections, until),
+      [book.written, sections, until?.sentence],
+    ),
+    summaryLeft =
+      inNewWords || playsText
+        ? secondsIn(written) / prefs.rate
+        : summary.rows
+            .filter(
+              (s) =>
+                !spoken ||
+                s.chapter > spoken.chapter ||
+                (s.chapter === spoken.chapter && s.sentence >= spoken.sentence),
+            )
+            .reduce((n, s) => n + s.seconds, 0) / prefs.rate;
   // Only voices in the book's language are offered for it.
   const voices = voicesFor(api.voices, book.language);
 
@@ -263,7 +337,7 @@ export default function Reader({
   };
   const show = (ch, sentence = 0, align = sentence ? "center" : "start") => {
     setChapter(ch);
-    setTarget({ sentence, align });
+    setTarget({ chapter: ch, sentence, align });
     setTab("read");
     setDrawer(false);
   };
@@ -278,12 +352,19 @@ export default function Reader({
     leave(ch, sentence, false);
     show(ch, sentence, align);
   };
+  // After a sleep timer, back to where the listener was surely awake.
+  const { awakeAt } = book,
+    wayBack = origin || (awakeAt && { ...awakeAt, moved: true }),
+    forget = () => {
+      setOrigin(null);
+      if (awakeAt) api.update(book.id, { awakeAt: null }).catch(() => {});
+    };
   const goBack = () => {
-    setOrigin(null);
+    forget();
     // The voice has gone on reading where it was.
-    if (listening && !origin.moved)
+    if (listening && !wayBack.moved)
       show(position.chapter, position.sentence, "center");
-    else seek(origin.chapter, origin.sentence);
+    else seek(wayBack.chapter, wayBack.sentence);
   };
   const listen = (ch, s) =>
     api.listen(book.id, ch, s).catch((e) => api.setError(errorCode(e)));
@@ -308,6 +389,25 @@ export default function Reader({
       if (playback.status !== "idle") api.stopPlayback();
       savePosition(ch, sentence);
     }
+  };
+  const showSummary = (ch) => {
+    setChapter(ch);
+    summary.setScope("chapter");
+    setTab("summary");
+    setDrawer(false);
+  };
+  summaryActions.current = {
+    show: jump,
+    chapter: showSummary,
+    style: (style) => setPref("summary", style),
+  };
+  /** Plays what is open: the book, or the summary. */
+  const toggle = () => {
+    if (inNewWords || (playsText && listening))
+      api
+        .toggleText(book, spokenSections(written))
+        .catch((e) => api.setError(errorCode(e)));
+    else api.togglePlayback(book, tab === "summary" && summary);
   };
   const openTab = (id) => {
     if (id === "read" && tab !== "read")
@@ -339,11 +439,17 @@ export default function Reader({
     setFindIndex(first);
     jump(matches[first].chapter, matches[first].sentence, "center");
   }, [matches]);
+  const marked = useRef(null);
+  useLayoutEffect(() => {
+    slideMark(marked.current, tabs.current[tab], "::after");
+    marked.current = tabs.current[tab];
+  }, [tab]);
   useEffect(() => {
-    if (!origin) return;
-    const timer = setTimeout(() => setOrigin(null), 60000);
+    // The one after a sleep timer waits until listening goes on.
+    if (!origin && !(awakeAt && listening)) return;
+    const timer = setTimeout(forget, 60000);
     return () => clearTimeout(timer);
-  }, [origin]);
+  }, [origin, awakeAt, listening]);
   // Get the first sentences ready while the reader looks at the page.
   useEffect(() => {
     api
@@ -356,16 +462,49 @@ export default function Reader({
   useEffect(() => {
     if (focus) setTab("read");
   }, [focus]);
-  // Turn the page with the voice, unless another section is being read.
+  // A summary that is being read aloud follows the slider. Another one
+  // ends it.
+  const summaryOf = `${summary.scope} ${summary.scope === "chapter" && chapter}`,
+    playedSummary = useRef(summaryOf);
   useEffect(() => {
-    if (!playback.row) return;
-    const previous = spokenChapter.current,
-      { chapter: next, sentence } = playback.row;
-    spokenChapter.current = next;
-    if (next === chapter || (previous !== null && previous !== chapter)) return;
-    setChapter(next);
-    setTarget({ sentence, align: sentence ? "center" : "start" });
-  }, [playback.row?.chapter]);
+    if (!playback.summary || !summary.ready) return;
+    if (playedSummary.current === summaryOf)
+      api.refs.current.player.resize(summary.only);
+    else if (tab === "summary") api.stopPlayback();
+  }, [summary.only]);
+  // More is written while the beginning is read aloud.
+  useEffect(() => {
+    if (!playsText) return;
+    if (playedSummary.current === summaryOf && inNewWords)
+      api.update(ids[1], { chapters: spokenSections(written) }).catch(() => {});
+    else if (tab === "summary") api.stopPlayback();
+  }, [written, inNewWords]);
+  useEffect(() => {
+    if (playback.summary) playedSummary.current = summaryOf;
+  }, [playback.summary]);
+  const [scrollingOn, onScroll] = useScrollingOn(
+    useMediaQuery(SMALL),
+    target,
+    tab,
+    findOpen,
+  );
+  // On a small screen the page lies under the bars and keeps clear of them.
+  useLayoutEffect(() => {
+    const bars = [".reader-bar", ".player"].map((name) =>
+        root.current.querySelector(name),
+      ),
+      measure = () =>
+        bars.forEach((bar) =>
+          root.current?.style.setProperty(
+            `--${bar.classList[0]}`,
+            `${bar.offsetHeight}px`,
+          ),
+        ),
+      observer = new ResizeObserver(measure);
+    measure();
+    bars.forEach((bar) => observer.observe(bar, { box: "border-box" }));
+    return () => observer.disconnect();
+  }, []);
   useEffect(() => {
     const key = (e) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "f") {
@@ -393,7 +532,7 @@ export default function Reader({
       )
         return;
       const press = {
-        " ": () => api.togglePlayback(book),
+        " ": toggle,
         "/": openFind,
         "?": () => setHelp(true),
         f: () => setFocus(!focus),
@@ -457,7 +596,11 @@ export default function Reader({
   };
   const shared = { book, api, t, run, busy, toast, onShow: jump };
   return (
-    <main className={`reader ${focus ? "is-focus" : ""}`}>
+    <main
+      ref={root}
+      className={`reader ${focus ? "is-focus" : ""} ${scrollingOn ? "is-reading" : ""}`}
+      data-listening={listening || undefined}
+    >
       <header className="reader-bar">
         <button
           className="icon-button"
@@ -549,10 +692,12 @@ export default function Reader({
         open={drawer}
         t={t}
         onClose={() => setDrawer(false)}
-        onShow={jump}
+        onShow={(ch, s) =>
+          tab === "summary" && s === undefined ? showSummary(ch) : jump(ch, s)
+        }
       />
       {tab === "read" ? (
-        <div className="read-panel" {...panel}>
+        <div className="read-panel" {...panel} onScrollCapture={onScroll}>
           {findOpen && (
             <FindBar
               t={t}
@@ -571,7 +716,13 @@ export default function Reader({
               <button
                 className="small"
                 disabled={busy}
-                onClick={() => run(() => api.reread(book.id))}
+                onClick={() =>
+                  run(async () => {
+                    await api.reread(book.id);
+                    const now = api.refs.current.store.get(book.id).position;
+                    show(now.chapter, now.sentence, "start");
+                  })
+                }
               >
                 {t("reread")}
               </button>
@@ -587,11 +738,10 @@ export default function Reader({
             </div>
           )}
           <Page
-            key={chapter}
             book={book}
             chapter={chapter}
             target={target}
-            playback={playback}
+            playback={playback.summary ? IDLE : playback}
             prefs={prefs}
             t={t}
             query={finding ? deferredFind : ""}
@@ -599,26 +749,44 @@ export default function Reader({
             onListen={listen}
             onBookmark={bookmark}
             onEdit={(ch, sentence) => setEditing({ chapter: ch, sentence })}
-            onShow={show}
+            onSection={setChapter}
             onRead={onRead}
           />
-          {origin && (
+          {wayBack && (
             <div className="way-back">
               <button onClick={goBack}>
                 <Undo2 size={16} aria-hidden="true" />
                 <span>
-                  {t("backTo", { title: book.chapters[origin.chapter].title })}
+                  {origin
+                    ? t("backTo", {
+                        title: book.chapters[origin.chapter].title,
+                      })
+                    : t("backToAwake")}
                 </span>
               </button>
               <button
                 className="icon-button"
                 aria-label={t("dismiss")}
-                onClick={() => setOrigin(null)}
+                onClick={forget}
               >
                 <X size={16} />
               </button>
             </div>
           )}
+        </div>
+      ) : tab === "summary" ? (
+        <div className="read-panel" {...panel} onScrollCapture={onScroll}>
+          <Summary
+            book={book}
+            chapter={chapter}
+            summary={summary}
+            prefs={prefs}
+            spoken={playsText === !!inNewWords ? spoken?.id : undefined}
+            writer={writer}
+            written={written}
+            t={t}
+            actions={summaryActions}
+          />
         </div>
       ) : (
         <div className="side-panel" {...panel}>
@@ -645,14 +813,45 @@ export default function Reader({
         position={position}
         voiceReady={voices.length > 0}
         rate={prefs.rate}
-        secondsLeft={sectionLeft / prefs.rate}
+        secondsLeft={
+          playback.summary || tab === "summary"
+            ? summaryLeft
+            : sectionLeft / prefs.rate
+        }
+        summary={
+          (playback.summary || tab === "summary") && {
+            ...summary,
+            title:
+              summary.scope === "chapter"
+                ? book.chapters[chapter].title
+                : t(summary.scope === "book" ? "wholeBook" : "soFar"),
+          }
+        }
+        line={
+          inNewWords ? (
+            <WriterLine
+              writer={writer}
+              seconds={secondsIn(written) / prefs.rate}
+              t={t}
+            />
+          ) : (
+            tab === "summary" && <TimeLine summary={summary} t={t} />
+          )
+        }
+        onToggle={toggle}
+        // Nothing is written yet.
+        silent={inNewWords && !written.length && !listening}
         onRate={setRate}
         onVoice={() => setTab("voice")}
         onSeek={(ch, s) => {
           leave(ch, s, true);
           seek(ch, s);
         }}
-        onLocate={() => show(position.chapter, position.sentence, "center")}
+        onLocate={() =>
+          playback.summary
+            ? setTab("summary")
+            : show(position.chapter, position.sentence, "center")
+        }
       />
       <span className="sr-only" role="status">
         {

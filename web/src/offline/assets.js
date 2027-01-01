@@ -22,7 +22,13 @@ export const MODEL_GROUPS = {
   ),
   juneli: { files: [...runtimes.juneli, ...runtimes.ort] },
   ocr: { files: [...models.ocr.assets, ...runtimes.ocr] },
+  writer: { files: [...models.bonsai.assets, ...runtimes["ort-webgpu"]] },
 };
+// Safari refuses to keep a response above about 128 MB, so a larger file is kept
+// in pieces. Under its own address is then only how many there are.
+const PIECE = 100e6,
+  PIECES = "X-PageVoice-Pieces",
+  pieceOf = (url, i) => `${url}?piece=${i}`;
 export const groupBytes = (id) =>
   MODEL_GROUPS[id].files.reduce((n, a) => n + a.size, 0);
 const absolute = (value) =>
@@ -58,7 +64,7 @@ export async function removeOldAssets(
       all.flatMap((a) => [a.url, a.alias].filter(Boolean).map(absolute)),
     );
   for (const { url } of await cache.keys())
-    if (!used.has(url)) await cache.delete(url);
+    if (!used.has(url.split("?piece=")[0])) await cache.delete(url);
   const dir = await (
       await storage?.getDirectory?.()
     )?.getDirectoryHandle("pagevoice-downloads", { create: true }),
@@ -71,11 +77,21 @@ export async function removeOldAssets(
 export async function cachedResponse(url) {
   const canonical = canonicalAsset(url),
     asset = all.find((a) => absolute(a.url) === canonical);
-  const response = await (await caches.open(ASSET_CACHE)).match(canonical);
-  return response &&
-    (!asset || response.headers.get("X-PageVoice-SHA256") === asset.sha256)
-    ? response
-    : undefined;
+  const cache = await caches.open(ASSET_CACHE),
+    response = await cache.match(canonical);
+  if (
+    !response ||
+    (asset && response.headers.get("X-PageVoice-SHA256") !== asset.sha256)
+  )
+    return;
+  const count = Number(response.headers.get(PIECES));
+  if (!count) return response;
+  const pieces = await Promise.all(
+    Array.from({ length: count }, async (_, i) =>
+      (await cache.match(pieceOf(canonical, i)))?.blob(),
+    ),
+  );
+  return pieces.every(Boolean) ? new Response(new Blob(pieces)) : undefined;
 }
 
 /** Inference workers only read explicit cached artifacts. They never download a
@@ -143,6 +159,22 @@ export class AssetManager {
   }
   pause(id) {
     this.running.get(id)?.abort();
+  }
+  /** Deletes the files of a group that no other group uses. */
+  async remove(id) {
+    const cache = await this.caches.open(ASSET_CACHE),
+      others = new Set(
+        Object.entries(MODEL_GROUPS).flatMap(([name, { files }]) =>
+          name === id ? [] : files.map((a) => a.url),
+        ),
+      ),
+      gone = new Set(
+        MODEL_GROUPS[id].files
+          .filter((a) => !others.has(a.url))
+          .map((a) => absolute(a.url)),
+      );
+    for (const { url } of await cache.keys())
+      if (gone.has(url.split("?piece=")[0])) await cache.delete(url);
   }
   /** Installs a group unless it is already cached. Concurrent callers share
    * one download and each receives its progress. */
@@ -298,7 +330,18 @@ export class AssetManager {
                 ? "application/json"
                 : "application/octet-stream",
         };
-        await cache.put(url, new Response(blob, { headers }));
+        if (blob.size > PIECE) {
+          const count = Math.ceil(blob.size / PIECE);
+          for (let i = 0; i < count; i++)
+            await cache.put(
+              pieceOf(url, i),
+              new Response(blob.slice(i * PIECE, (i + 1) * PIECE), { headers }),
+            );
+          await cache.put(
+            url,
+            new Response(null, { headers: { ...headers, [PIECES]: count } }),
+          );
+        } else await cache.put(url, new Response(blob, { headers }));
         if (asset.alias)
           await cache.put(
             absolute(asset.alias),

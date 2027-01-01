@@ -207,6 +207,34 @@
       }
     ]
   },
+  "bonsai": {
+    "assets": [
+      {
+        "url": "https://huggingface.co/onnx-community/Ternary-Bonsai-1.7B-ONNX/resolve/8beb5ca724ad1489e02c7834d065cfce1a759628/tokenizer.json",
+        "path": "tokenizer.json",
+        "size": 9117036,
+        "sha256": "40ae5d1ee027b985684a3bbeef4ee16b2b5697d1d90658bec5bc5d2a73018bd7"
+      },
+      {
+        "url": "https://huggingface.co/onnx-community/Ternary-Bonsai-1.7B-ONNX/resolve/8beb5ca724ad1489e02c7834d065cfce1a759628/tokenizer_config.json",
+        "path": "tokenizer_config.json",
+        "size": 4598,
+        "sha256": "a8342e0e0e791a478f628dd1adf825ab1f9afe4a1075959ad32d77f1318b9841"
+      },
+      {
+        "url": "https://huggingface.co/onnx-community/Ternary-Bonsai-1.7B-ONNX/resolve/8beb5ca724ad1489e02c7834d065cfce1a759628/onnx/model_q2f16.onnx",
+        "path": "model_q2f16.onnx",
+        "size": 358985,
+        "sha256": "4e2685a4ffc562e096f4df63beebbadf99284e6fd220c80744b00c18adde65e9"
+      },
+      {
+        "url": "https://huggingface.co/onnx-community/Ternary-Bonsai-1.7B-ONNX/resolve/8beb5ca724ad1489e02c7834d065cfce1a759628/onnx/model_q2f16.onnx_data",
+        "path": "model_q2f16.onnx_data",
+        "size": 470044188,
+        "sha256": "e592f56de1eb6f102bb8caa8c9bc7b7aaa47506c4c51edac477b184094438e2c"
+      }
+    ]
+  },
   "ocr": {
     "assets": [
       {

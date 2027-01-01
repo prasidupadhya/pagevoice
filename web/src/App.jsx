@@ -24,7 +24,7 @@ import AddBook from "./ui/AddBook";
 import BookDetails from "./ui/BookDetails";
 import { SAMPLES } from "./ui/samples";
 import DisplayMenu from "./ui/DisplayMenu";
-import { FONTS, RATES, TEXT_SIZES, THEMES, WIDTHS } from "./ui/prefs";
+import { FONTS, RATES, SPACINGS, TEXT_SIZES, THEMES, WIDTHS } from "./ui/prefs";
 const Reader = lazy(() => import("./ui/Reader"));
 // Endings and types: some phones know only one of them.
 const ACCEPTED =
@@ -36,6 +36,8 @@ const DEFAULT_PREFS = {
   font: "serif",
   textSize: 20,
   width: "medium",
+  spacing: "normal",
+  summary: "picked",
   rate: 1,
 };
 const validPref = {
@@ -44,6 +46,8 @@ const validPref = {
   font: (v) => FONTS.includes(v),
   textSize: (v) => TEXT_SIZES.includes(v),
   width: (v) => WIDTHS.includes(v),
+  spacing: (v) => v in SPACINGS,
+  summary: (v) => ["picked", "written"].includes(v),
   rate: (v) => RATES.includes(v),
 };
 
