@@ -1,6 +1,6 @@
 // "said Alice": the verbs that introduce a speaker, in every language read here.
 const SAID =
-    "said|asked|replied|whispered|dijo|preguntó|respondió|susurró|dit|demanda|répondit|murmura|sagte|fragte|antwortete|flüsterte|disse|chiese|rispose|sussurrò|perguntou|respondeu|sussurrou",
+    "said|asked|replied|whispered|dijo|preguntó|respondió|susurró|dit|demanda|répondit|murmura|sagte|fragte|antwortete|flüsterte|disse|chiese|rispose|sussurrò|perguntou|respondeu|sussurrou|сказала?|спросила?|ответила?|прошептала?",
   NAME = "\\p{Lu}[\\p{L}'’-]+",
   AFTER = new RegExp(`(?:${SAID})\\s+(${NAME}(?:\\s+${NAME})?)`, "u"),
   BEFORE = new RegExp(`(${NAME})\\s+(?:${SAID})(?!\\p{L})`, "u");
@@ -16,7 +16,7 @@ export function detectCharacters(book) {
     if (
       !cleaned ||
       cleaned.length > 50 ||
-      /^(The|This|That|He|She|They|It|I|We|You|El|Ella|Él|Los|La|Il|Elle|Ils|Le|Les|On|Er|Sie|Es|Der|Die|Das|Ich|Wir|Lui|Lei|Io|Ele|Ela|Eu|O|A)$/u.test(
+      /^(The|This|That|He|She|They|It|I|We|You|El|Ella|Él|Los|La|Il|Elle|Ils|Le|Les|On|Er|Sie|Es|Der|Die|Das|Ich|Wir|Lui|Lei|Io|Ele|Ela|Eu|O|A|Он|Она|Они|Я|Мы|Вы|Ты|Это)$/u.test(
         cleaned,
       )
     )

@@ -6,6 +6,9 @@ export const LANGUAGES = {
   de: "Deutsch",
   it: "Italiano",
   pt: "Português",
+  ru: "Русский",
+  hi: "हिन्दी",
+  ne: "नेपाली",
 };
 /** What a section without a title is called, with its number. */
 export const SECTION = {
@@ -15,6 +18,9 @@ export const SECTION = {
   de: "Abschnitt",
   it: "Sezione",
   pt: "Seção",
+  ru: "Раздел",
+  hi: "खंड",
+  ne: "खण्ड",
 };
 const CODES = Object.keys(LANGUAGES);
 
@@ -26,6 +32,9 @@ const WORDS = {
   de: "der die das den dem des und in zu ist war ich er sie es wir ihr nicht mit auf für von ein eine einen einem einer als auch an aus bei nach so wie aber oder wenn noch nur vor hatte haben werden wurde sich sein seine ihre dass daß über durch sagte",
   it: "il lo la i gli le di del della dei delle e è che un una in con per non si da dal dalla al alla sono era erano suo sua suoi nel nella ma come più anche io lui lei ci quando questo questa disse aveva ha perché se o su",
   pt: "o a os as de do da dos das e é que um uma em no na nos nas com por para não se ao à eu ele ela eles elas seu sua seus foi era eram mas como mais quando você também disse já até isso este esta está tinha havia lhe pelo pela muito",
+  ru: "и в не на я он с что а по как но его к у из то за от это так же все всё она мне было меня бы был была были когда для вы мы ты они её ее их ему ей или уже если сказал только о до ни нет быть где там со во чтобы",
+  hi: "है हैं था थे थी और का की के को में से ने पर यह वह ये वे भी नहीं कि तो हो एक कर लिए कुछ उसने उसके उसकी मैं हम तुम आप जो अपने अपनी गया गई रहा रहे रही ही साथ",
+  ne: "छ छन् छैन हो हुन् होइन थियो थिए थिइन् र पनि यो त्यो ती उनी उनको उनले उसले उसको म मेरो मैले हामी तिमी तपाईं भने गरेको भएको हुने हुन्छ गर्न गर्छ एउटा तर अनि पछि लागि आफ्नो यस त्यस त्यसैले किनभने",
 };
 // A word that several languages share says less about which one it is.
 const MARKERS = new Map();
@@ -44,6 +53,10 @@ const DECLARED = {
   ger: "de",
   ita: "it",
   por: "pt",
+  rus: "ru",
+  hin: "hi",
+  nep: "ne",
+  npi: "ne",
   und: "",
   mul: "",
   zxx: "",
@@ -90,7 +103,7 @@ export function detectLanguage(texts, metadata = "", override = "") {
     for (const word of sample
       .normalize("NFC")
       .toLowerCase()
-      .match(/\p{L}+/gu) || [])
+      .match(/[\p{L}\p{M}]+/gu) || [])
       counts.set(word, (counts.get(word) || 0) + 1);
     for (const [word, codes] of MARKERS)
       for (const code of codes)

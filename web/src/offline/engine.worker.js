@@ -10,6 +10,7 @@ const adapters = new Map();
 const ENGINES = {
   phonon: () => import("./tts/phonon"),
   kitten: () => import("./tts/kitten"),
+  juneli: () => import("./tts/juneli"),
 };
 let pending = Promise.resolve();
 self.onmessage = (event) => {

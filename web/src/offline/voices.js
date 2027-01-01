@@ -5,6 +5,9 @@ export const SAMPLES = {
   fr: "Une pièce calme, un livre ouvert et une voix qui vous tient compagnie.",
   de: "Ein stilles Zimmer, ein offenes Buch und eine Stimme, die dich begleitet.",
   it: "Una stanza tranquilla, un libro aperto e una voce che ti tiene compagnia.",
+  ru: "Тихая комната, открытая книга и голос, который составит вам компанию.",
+  hi: "एक शांत कमरा, एक खुली किताब, और साथ निभाती एक आवाज़।",
+  ne: "शान्त कोठा, खुला किताब, र तपाईंलाई साथ दिने एउटा आवाज।",
   pt: "Um quarto tranquilo, um livro aberto e uma voz que faz companhia.",
 };
 // Narration voices for one book: only those that speak its language.

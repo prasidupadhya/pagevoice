@@ -38,7 +38,7 @@ const definitions = {
   ],
   // Kitten TTS 2 Nano reads the other languages, with a model for each.
   ...Object.fromEntries(
-    ["es", "fr", "de", "it", "pt"].map((language) => [
+    ["es", "fr", "de", "it", "pt", "ru", "hi"].map((language) => [
       `kitten-${language}`,
       [
         [

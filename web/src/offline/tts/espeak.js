@@ -2,22 +2,34 @@
 // It turns text into phonemes. The files come from a pinned npm package and are
 // served by this site.
 let ready;
-export function espeak() {
+export function espeak(
+  base = new URL("/runtime/piper/", self.location).href,
+  load = (script) => import(/* @vite-ignore */ script),
+) {
   ready ||= (async () => {
-    const base = new URL("/runtime/piper/", self.location.origin).href;
-    const { default: create } = await import(
-      /* @vite-ignore */ `${base}piper_phonemize.js`
-    );
-    let lines = [];
-    const module = await create({
-      noInitialRun: true,
-      locateFile: (file) => `${base}${file}`,
-      print: (line) => lines.push(JSON.parse(line)),
-      printErr: () => {},
-    });
-    // One line per sentence: { phonemes: [...], phoneme_ids: [...] }.
-    return (text, voice) => {
-      lines = [];
+    const file = (name) => fetch(`${base}${name}`).then((r) => r.arrayBuffer()),
+      [{ default: create }, code, data] = await Promise.all([
+        load(`${base}piper_phonemize.js`),
+        file("piper_phonemize.wasm").then((bytes) =>
+          WebAssembly.compile(bytes),
+        ),
+        file("piper_phonemize.data"),
+      ]);
+    /** One line per sentence: { phonemes: [...], phoneme_ids: [...] }. */
+    return async (text, voice) => {
+      const lines = [],
+        // Each run leaves memory behind, and the memory cannot grow: after some
+        // 150 sentences it was full. A new instance takes a few milliseconds.
+        module = await create({
+          noInitialRun: true,
+          getPreloadedPackage: () => data,
+          instantiateWasm(imports, done) {
+            WebAssembly.instantiate(code, imports).then(done);
+            return {};
+          },
+          print: (line) => lines.push(JSON.parse(line)),
+          printErr: () => {},
+        });
       module.callMain([
         "-l",
         voice,

@@ -171,14 +171,14 @@
   position: absolute;
   inset: 3px;
   width: calc((100% - 6px) / 3);
-  height: calc((100% - 6px) / 2);
+  height: calc((100% - 6px) / 3);
   border-radius: calc(var(--radius) - 3px);
   background: var(--ink);
   content: "";
   transform: translate(var(--column, 0), var(--row, 0));
   transition: transform 320ms var(--ease);
 }
-/* The mark slides to the chosen language, in two rows of three. */
+/* The mark slides to the chosen language, in three rows of three. */
 .sample-languages:has(:nth-child(3n + 2)[aria-pressed="true"]) {
   --column: 100%;
 }
@@ -187,6 +187,9 @@
 }
 .sample-languages:has(:nth-child(n + 4)[aria-pressed="true"]) {
   --row: 100%;
+}
+.sample-languages:has(:nth-child(n + 7)[aria-pressed="true"]) {
+  --row: 200%;
 }
 .landing .sample-languages button {
   position: relative;

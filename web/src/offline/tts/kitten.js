@@ -3,6 +3,7 @@ import { espeak } from "./espeak";
 import { openModel, runtime, voiceFile } from "./ort";
 import { spokenText } from "./spoken";
 import { voiceById } from "../engines";
+import models from "../model-assets.json";
 // Kitten TTS 2 Nano (Apache-2.0), 15 million parameters, quantized to 8 bits.
 // It reads eSpeak NG's phonemes. Each language has its own small model.
 const RATE = 24000,
@@ -11,7 +12,15 @@ const RATE = 24000,
   // Longer input loses its rhythm; the sentence is split instead.
   LIMIT = 350;
 // What eSpeak NG, as built here, calls each language's voice.
-const ESPEAK = { es: "es", fr: "fr", de: "de", it: "it", pt: "pt-br" };
+const ESPEAK = {
+  es: "es",
+  fr: "fr",
+  de: "de",
+  it: "it",
+  pt: "pt-br",
+  ru: "ru",
+  hi: "hi",
+};
 
 // The model writes diphthongs and affricates as one symbol.
 const SYMBOLS = {
@@ -33,6 +42,9 @@ export const kittenPhonemes = (lines, language) =>
     .join(" ")
     .normalize("NFD")
     .replace(/c\u0327/gu, "ç")
+    // Russian sounds the model knows by their nearest neighbour.
+    .replace(/ɭ/gu, "l")
+    .replace(/ɵ/gu, "ø")
     .replace(/aɪ|aʊ|dʒ|eɪ|oʊ|əʊ|tʃ|ɔɪ|dz|ts/gu, (pair) =>
       // French says "trente-six" with two sounds.
       language === "fr" && /[sz]$/u.test(pair) ? pair : SYMBOLS[pair],
@@ -58,9 +70,9 @@ export async function createAdapter() {
       loaded.set(
         model,
         Promise.all([
-          openModel(model, ".onnx"),
-          voiceFile(model, "vocab.json").then((r) => r.json()),
-          voiceFile(model, ".npz").then(async (r) =>
+          openModel(models[model].assets, ".onnx"),
+          voiceFile(models[model].assets, "vocab.json").then((r) => r.json()),
+          voiceFile(models[model].assets, ".npz").then(async (r) =>
             JSZip.loadAsync(await r.arrayBuffer()),
           ),
         ]).catch((error) => {
@@ -83,7 +95,10 @@ export async function createAdapter() {
         spokenText(text, language),
         async (part) => {
           const ids = [
-            ...kittenPhonemes(phonemize(part, ESPEAK[language]), language),
+            ...kittenPhonemes(
+              await phonemize(part, ESPEAK[language]),
+              language,
+            ),
           ]
             .map((symbol) => vocab[symbol])
             .filter((id) => id !== undefined);

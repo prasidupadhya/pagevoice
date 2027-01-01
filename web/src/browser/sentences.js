@@ -6,19 +6,26 @@ const SHORTENED = Object.fromEntries(
     fr: "m mm mme mlle dr pr st ste p pp chap art vol fig éd av apr",
     de: "hr fr dr prof st nr bd s abb vgl bzw ca evtl ggf geb gest kap str hrsg sog",
     it: "sig sigg sigra dott prof avv ing on art pag pagg cap vol fig n",
+    ru: "г гг в вв т е д п др пр им стр гл рис тыс руб млн млрд проф акад ул см ср напр кн н э св",
+    hi: "डॉ प्रो पं नं पृ रु सं ई मि कि श्री",
+    ne: "डा डॉ प्रा प्रो इ ई वि बि सं नं पृ रु रू स्व अधि कि मि मी लि",
     pt: "sr sra srs sras srta dr dra prof profa d exmo exma pág págs pag cap art vol fig n",
   }).map(([language, words]) => [language, new Set(words.split(" "))]),
 );
+// Nepali and Hindi end a sentence with "।".
+const DANDA = "[।॥.!?]+[”»\"'’)]*";
 // What closes a quotation after the end of a sentence.
 const CLOSERS = {
   // « Oui. » has a space inside.
   fr: "[.!?]+(?:[”»\"'’)]|\\s»)*",
   // »Ja.« and „Ja.“ close with what opens elsewhere.
   de: "[.!?]+[“«\"'’)]*",
+  hi: DANDA,
+  ne: DANDA,
 };
 
 const ABBREVIATIONS =
-  /\b(?:e\.g\.|i\.e\.|p\.\s?ej\.|a\.m\.|p\.m\.|EE\.\s?UU\.|J\.-C\.|c\.-à-d\.|p\.\s?ex\.|z\.\s?B\.|d\.\s?h\.|u\.\s?a\.|V\.\s?Ex\.)/gi;
+  /(?:[\u0900-\u097F]{1,4}\.){2,}|\b(?:e\.g\.|i\.e\.|p\.\s?ej\.|a\.m\.|p\.m\.|EE\.\s?UU\.|J\.-C\.|c\.-à-d\.|p\.\s?ex\.|z\.\s?B\.|d\.\s?h\.|u\.\s?a\.|V\.\s?Ex\.)/gi;
 const NETWORK =
   /(?:https?:\/\/|www\.)[^\s<>]+|[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}|\b[\w-]+\.(?:com|org|net|edu|gov|es|fr|de|it|pt|br|io)(?:\/[^\s<>]*)?/gi;
 
@@ -58,16 +65,16 @@ export function splitSentences(input, language = "en") {
       if (
         position > 0 &&
         position + 1 < text.length &&
-        /\d/u.test(text[position - 1]) &&
-        /\d/u.test(text[position + 1])
+        /\p{Nd}/u.test(text[position - 1]) &&
+        /\p{Nd}/u.test(text[position + 1])
       )
         continue;
-      const before = text.slice(0, position).match(/([\p{L}\p{N}]+)$/u);
+      const before = text.slice(0, position).match(/([\p{L}\p{M}\p{N}]+)$/u);
       const word = before?.[1] || "";
       const following = text.slice(end).trimStart();
       if (
         following &&
-        /^(?:\d+|[IVXLCDM]+)\.$/iu.test(text.slice(start, end).trim())
+        /^(?:\p{Nd}+|[IVXLCDM]+)\.$/iu.test(text.slice(start, end).trim())
       )
         continue;
       if (

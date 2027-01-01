@@ -12,9 +12,13 @@ once and checked against pinned hashes. This page records why these voices were 
 | German | Mia | Lukas, Anna, Paul | Kitten TTS 2 Nano | 53 MB |
 | Italian | Francesca | Giorgio, Alessandro, Davide | Kitten TTS 2 Nano | 53 MB |
 | Portuguese (Brazil) | Larissa | Juliana, Caio, Gustavo | Kitten TTS 2 Nano | 53 MB |
+| Russian | Olga | Alexei, Tatiana, Sergei | Kitten TTS 2 Nano | 53 MB |
+| Hindi | Ananya | Vikram, Priya, Arjun | Kitten TTS 2 Nano | 53 MB |
+| Nepali | Juneli | Sagar | [Juneli](https://github.com/EigenOrbitLLC/nepali-voice) by EigenOrbit LLC, CC BY 4.0 | 47 MB |
 
 Each Kitten language is a model of 19 MB. The other 34 MB, the runtime and the eSpeak NG
-phonemizer, are shared, so a second language adds 19 MB.
+phonemizer, are shared, so a second language adds 19 MB. Nepali
+needs 32 MB of its own and 15 MB of that runtime.
 
 ## Method
 
@@ -52,15 +56,37 @@ differences between scores mean little.
 | Kitten Mia, Lukas, Anna, Paul | German | 4.25, 3.97, 3.90, 3.58 | 1.9 each | Offered |
 | Kitten Francesca, Giorgio, Alessandro, Davide | Italian | 4.19, 3.79, 3.77, 3.62 | 1.9, 1.9, 2.9, 2.9 | Offered |
 | Kitten Larissa, Juliana, Caio, Gustavo | Portuguese | 4.21, 4.13, 3.98, 3.42 | about 4.2 | Offered |
+| Kitten Olga, Alexei, Tatiana, Sergei | Russian | 3.84, 3.75, 3.73, 3.38 | 9.0, 9.0 (first two) | Offered |
+| Kitten Ananya, Vikram, Arjun, Priya | Hindi | 4.10, 3.50, 3.36, 3.03 | 7.9, 9.3 (first two) | Offered |
+| Juneli, Sagar | Nepali | 2.60, 2.69 | see below | Offered |
 
-In every language but English, all the errors above 1% are numbers that the transcriber
-writes as digits ("vingt-trois", 23).
+In Spanish, French, German, Italian and Portuguese, all the errors above 1% are numbers
+that the transcriber writes as digits ("vingt-trois", 23). In Russian and Hindi, part is
+spelling (ё and е, nuqta) and part is single words misheard.
+
+### Nepali
+
+The project [BoliAtlas](https://github.com/prasidupadhya/boliatlas) lists the open Nepali
+voices. Juneli is the only one that is clear, small and free to use: its makers measured
+4.7% (woman) and 6.5% (man) wrong letters, against 5% for a model two and a half times
+its size and 12 to 17% for the other small ones. The Sakhiya voices do not allow
+commercial use. Whisper knows Nepali poorly, so it was used only to compare Juneli with
+itself, in wrong letters for the woman and the man:
+
+- its 16-bit files 17% and about 16%, our 8-bit files 20% and 16%, which is the spread
+  between two runs;
+- the 8-bit files in the manner it learned from audiobooks 15% and 16%, which is the one
+  used.
+
+`web/scripts/shrink-juneli.py` makes the 8-bit files. They are served by the site, since
+no host that the content policy allows has them.
 
 | Voice | Seconds of work per second heard |
 | --- | ---: |
 | English (Phonon) | 0.30 |
 | Spanish before (Kokoro Dora) | 0.68 |
 | Spanish now (Kitten Elena) | 0.13 |
+| Nepali (Juneli) | 0.09 |
 
 In [Artificial Analysis's blind votes](https://artificialanalysis.ai/text-to-speech/leaderboard),
 Phonon 31M (1105) also ranks above Kokoro (1060) for English.
@@ -78,7 +104,9 @@ Phonon 31M (1105) also ranks above Kokoro (1060) for English.
 
 `web/src/offline/tts/spoken.js` rewrites only what a voice would read wrongly: Roman
 numerals, web addresses, citation marks such as `[41, 44]`, and, outside English,
-abbreviations, dates, grouped digits and ellipses. The words a reader added under
+abbreviations, dates, grouped digits and ellipses. Numbers in Russian
+and Hindi are written in words, because eSpeak NG runs their parts together. `nepali.js`
+does all this for Nepali, and writes English words in Nepali letters. The words a reader added under
 **Pronunciation** are replaced first. The text on the page never changes.
 
 Books saved with a voice that was removed switch to the closest current one, and their

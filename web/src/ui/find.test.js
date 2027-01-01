@@ -14,6 +14,16 @@ it("finds matches across sections, ignoring case and accents", () => {
   ]);
 });
 
+it("keeps the vowels of other alphabets, and never marks half a letter", () => {
+  expect(findMatches([["यो घर हो।", "घोर निद्रा"]], "घर")).toEqual([
+    { chapter: 0, sentence: 0 },
+  ]);
+  expect(highlightParts("राम घरमा थियो", "घरम")[1]).toEqual({
+    text: "घरमा",
+    match: true,
+  });
+});
+
 it("ignores one-letter queries", () => {
   expect(findMatches(folded([["a b c"]]), "a")).toEqual([]);
 });

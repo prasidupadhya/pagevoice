@@ -9,7 +9,7 @@ export const MODEL_GROUPS = {
   phonon: { files: [...models.phonon.assets, ...runtimes.phonon] },
   // These voices also need eSpeak NG, which Piper's runtime carries.
   ...Object.fromEntries(
-    ["es", "fr", "de", "it", "pt"].map((language) => [
+    ["es", "fr", "de", "it", "pt", "ru", "hi"].map((language) => [
       `kitten-${language}`,
       {
         files: [
@@ -20,6 +20,7 @@ export const MODEL_GROUPS = {
       },
     ]),
   ),
+  juneli: { files: [...runtimes.juneli, ...runtimes.ort] },
   ocr: { files: [...models.ocr.assets, ...runtimes.ocr] },
 };
 export const groupBytes = (id) =>

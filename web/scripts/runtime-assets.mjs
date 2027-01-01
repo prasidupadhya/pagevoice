@@ -24,6 +24,7 @@ const groups = {
     "node_modules/@diffusionstudio/piper-wasm/build",
     /^piper_phonemize\.(?:wasm|data|js)$/,
   ],
+  juneli: ["models/juneli", /\.(?:onnx|tsv)$/],
   phonon: [
     "node_modules/phonon-tts/wasm",
     /^phonon_tts(?:\.js|_simd_bg\.wasm)$/,

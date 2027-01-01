@@ -188,10 +188,10 @@ export default {
   licenses: "Open licenses & source notices",
   modelLicense: "Voices and fonts",
   creditsNames:
-    "Voices: Phonon 31M by Gradium, Apache-2.0 (English); Kitten TTS 2 Nano by KittenML, Apache-2.0 (the other languages); eSpeak NG, GPL-3.0. Text recognition: Tesseract, Apache-2.0. ONNX Runtime, MIT. MP3: LAME, LGPL-2.0. Source Serif 4, Hanken Grotesk and Atkinson Hyperlegible Next, SIL OFL-1.1.",
+    "Voices: Phonon 31M by Gradium, Apache-2.0 (English); Juneli by EigenOrbit LLC, CC BY 4.0, trained on Rasa by AI4Bharat, CC BY 4.0 (Nepali); Kitten TTS 2 Nano by KittenML, Apache-2.0 (the other languages); eSpeak NG, GPL-3.0. Text recognition: Tesseract, Apache-2.0. ONNX Runtime, MIT. MP3: LAME, LGPL-2.0. Source Serif 4, Hanken Grotesk, Atkinson Hyperlegible Next and Noto Serif Devanagari, SIL OFL-1.1.",
   limits: "Limits",
   limitsBody:
-    "The first listen fetches a voice: about 73 MB for English and 53 MB for another language. Text recognition and speaker detection can be wrong. Audio preparation may pause while this tab is in the background.",
+    "The first listen fetches a voice: about 73 MB for English and 53 MB or less for another language. Text recognition and speaker detection can be wrong. Audio preparation may pause while this tab is in the background.",
   dismiss: "Dismiss",
   bookProgress: "{percent}% read",
   bookmarkSaved: "Bookmark saved",

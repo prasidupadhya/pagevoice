@@ -30,6 +30,18 @@ describe("offline language detection", () => {
       "es",
       "En un lugar de la Mancha, de cuyo nombre no quiero acordarme, no ha mucho tiempo que vivía un hidalgo de los de lanza en astillero, adarga antigua y galgo corredor.",
     ],
+    [
+      "ru",
+      "Все счастливые семьи похожи друг на друга, каждая несчастливая семья несчастлива по-своему. Жена узнала, что муж был в связи с гувернанткой, и объявила мужу, что не может жить с ним.",
+    ],
+    [
+      "hi",
+      "रमज़ान के पूरे तीस रोज़ों के बाद ईद आई है। वृक्षों पर अजीब हरियाली है, खेतों में कुछ अजीब रौनक है, आसमान पर कुछ अजीब लालिमा है।",
+    ],
+    [
+      "ne",
+      "एकादेशमा एउटा सानो गाउँ थियो। त्यस गाउँको छेउमा एउटा ठूलो नदी बग्थ्यो, र नदीपारि घना जङ्गल थियो। गाउँलेहरू त्यहाँ जान डराउँथे।",
+    ],
   ])("tells %s from its neighbours in one paragraph", (language, text) => {
     for (const declared of ["", "en", "eng"])
       expect(detectLanguage([text], declared)).toMatchObject({

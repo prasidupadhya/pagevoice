@@ -2,7 +2,10 @@ import { foldSearchText } from "../browser/search";
 // Find-in-book matching. Case and accent insensitive, so "cancion" finds
 // "Canción". Highlight ranges are mapped back onto the original text.
 export const fold = (s) =>
-  s.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase();
+  s
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/gu, "")
+    .toLocaleLowerCase();
 
 export function foldWithMap(text) {
   let out = "";
@@ -43,8 +46,9 @@ export function highlightParts(text, query) {
     parts = [];
   let cursor = 0;
   for (let at = out.indexOf(q); at !== -1; at = out.indexOf(q, at + q.length)) {
-    const start = map[at],
-      end = map[at + q.length];
+    const start = map[at];
+    let end = map[at + q.length];
+    while (/^\p{M}/u.test(text.slice(end))) end++;
     if (start > cursor)
       parts.push({ text: text.slice(cursor, start), match: false });
     parts.push({ text: text.slice(start, end), match: true });
