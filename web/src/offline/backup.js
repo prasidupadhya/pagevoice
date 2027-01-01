@@ -93,7 +93,7 @@ const backupBook = record(
     manualSpeakers: table(text, rowName),
     settings: record(
       { engine: text, voice: text, cast: table(text) },
-      { buffer: index },
+      { say: table(text) },
     ),
   },
 );
@@ -112,7 +112,7 @@ const backupChapter = record(
 );
 const backupAudio = record(
   { key: text, signature: only((v) => /^[a-f\d]{64}$/u.test(v)) },
-  { duration: number, rtf: number },
+  { duration: number, lead: number, rtf: number },
 );
 
 function readBook(value) {

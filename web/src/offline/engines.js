@@ -50,7 +50,8 @@ export const defaultVoice = (language) =>
   VOICES.find((v) => v.locale.split("-")[0] === language)?.id || "";
 
 /** Client for the voice worker. One request at a time, in order:
- * synthesize({text, voice, cast}) -> {samples, sampleRate, duration, rtf}. */
+ * synthesize({ text, voice, … }) -> { samples, sampleRate, duration, lead, rtf }.
+ * `lead` is how many seconds the section's title takes. */
 export class LocalEngine {
   constructor({
     workerFactory = () =>
@@ -77,13 +78,13 @@ export class LocalEngine {
       this.dispose("engineFailed");
     };
   }
-  synthesize({ text, voice, cast = {} }) {
-    if (!voiceById(voice)) return Promise.reject(Error("voiceUnknown"));
+  synthesize(options) {
+    if (!voiceById(options.voice)) return Promise.reject(Error("voiceUnknown"));
     this.start();
     const id = ++this.sequence;
     return new Promise((resolve, reject) => {
       this.pending.set(id, { resolve, reject });
-      this.worker.postMessage({ id, options: { text, voice, cast } });
+      this.worker.postMessage({ id, options });
     });
   }
   /** Stops the worker. Requests in flight fail with `reason`. */

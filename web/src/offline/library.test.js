@@ -164,7 +164,11 @@ it("brings back everything a reader saved, from an exported backup", async () =>
   const saved = {
     position: { chapter: 0, sentence: 1 },
     bookmarks: ["0:1"],
-    settings: { ...b.settings, buffer: 10, cast: { Hans: "hugh" } },
+    settings: {
+      ...b.settings,
+      cast: { Hans: "hugh" },
+      say: { Hans: "Hahnss" },
+    },
     characters: {
       characters: [{ name: "Hans", count: 1, source: "manual review" }],
       speakers: { "0:1": "Hans" },
@@ -449,7 +453,6 @@ it("resets books narrated by an earlier service so they use local voices", async
     engine: "local",
     voice: "hadley",
     cast: {},
-    buffer: 5,
   });
   expect(b.prepared).toEqual({});
 });

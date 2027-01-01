@@ -1,10 +1,13 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useRef } from "react";
 import { Bookmark, X } from "lucide-react";
+import { timeText } from "../offline/format";
 
 /** The contents list: a column beside the page, or a drawer over it. */
 export default function Contents({
   book,
   chapter,
+  seconds,
+  rate,
   drawer,
   open,
   t,
@@ -12,15 +15,6 @@ export default function Contents({
   onShow,
 }) {
   const root = useRef(null);
-  // Counted once per change rather than on every render.
-  const prepared = useMemo(() => {
-    const counts = [];
-    for (const id in book.prepared) {
-      const chapter = Number(id.slice(0, id.indexOf(":")));
-      counts[chapter] = (counts[chapter] || 0) + 1;
-    }
-    return counts;
-  }, [book.prepared]);
   useEffect(() => {
     root.current
       ?.querySelector('[aria-current="page"]')
@@ -53,11 +47,7 @@ export default function Contents({
       ["front_matter", "back_matter"].includes(
         book.analysis.sections[index]?.kind,
       ) && t(book.analysis.sections[index].kind),
-      prepared[index] &&
-        t("audioReady", {
-          n: prepared[index],
-          total: book.chapters[index].sentences.length,
-        }),
+      timeText(seconds[index] / rate, t),
     ]
       .filter(Boolean)
       .join(" · ");
@@ -96,7 +86,7 @@ export default function Contents({
                 <span className="contents-number">{index + 1}</span>{" "}
                 <span>
                   {section.title}
-                  {note(index) && <small>{note(index)}</small>}
+                  <small>{note(index)}</small>
                 </span>
               </button>
             </li>

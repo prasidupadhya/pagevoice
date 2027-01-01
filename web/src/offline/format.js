@@ -15,6 +15,25 @@ export const duration = (n) => {
     ? `${hours}:${pad(minutes)}:${pad(v % 60)}`
     : `${minutes}:${pad(v % 60)}`;
 };
+// Every voice reads about fifteen characters a second at normal speed.
+export const secondsOf = (text) => text.length / 15;
+export const sectionSeconds = ({ sentences }) =>
+  sentences.reduce((n, text) => n + secondsOf(text), 0);
+/** "12 min" or "3 h 5 min". */
+export function timeText(seconds, t) {
+  const minutes = Math.max(1, Math.round(seconds / 60));
+  return minutes < 60
+    ? t("minutes", { n: minutes })
+    : t("hours", { h: Math.floor(minutes / 60), m: minutes % 60 });
+}
+/** A name every file system accepts. */
+export const fileName = (title, extension) =>
+  `${title
+    .replace(/[\p{Cc}/\\:*?"<>|]+/gu, " ")
+    .replace(/\s+/gu, " ")
+    .trim()
+    .slice(0, 120)
+    .replace(/[. ]+$/u, "")}.${extension}`;
 export function downloadBlob(blob, name) {
   const url = URL.createObjectURL(blob),
     a = document.createElement("a");

@@ -1,6 +1,7 @@
-import { rowsOf, rowAt, rowById, sentenceCount, hashText } from "./library";
+import { rowId, rowsOf, rowById, sentenceCount, hashText } from "./library";
 import { NARRATION, modelFor } from "./engines";
 import { encodeWav, speechParts } from "./audio";
+import { secondsOf } from "./format";
 export function preparationOrder(book, chapter = 0, sentence = 0) {
   const all = rowsOf(book),
     position = all.findIndex(
@@ -15,9 +16,32 @@ export function effectiveVoice(book, row) {
     book.settings.voice
   );
 }
+/** The section's title is read before its first sentence, unless it is only a
+ * number the app gave it. */
+const titleOf = (book, { sentence, title }) =>
+  sentence === 0 &&
+  /[\p{L}\p{N}]/u.test(title) &&
+  !/^(?:Section|Sección) \d+$/u.test(title)
+    ? title.replace(/(?<![.!?…])$/u, ".")
+    : undefined;
+/** Seconds of silence after a sentence: a breath between paragraphs, and longer
+ * between sections. */
+function restAfter(book, { chapter, sentence }) {
+  const { sentences, paragraphs = [] } = book.chapters[chapter];
+  if (sentence === sentences.length - 1) return 1.2;
+  return paragraphs.includes(sentence + 1) ? 0.4 : 0;
+}
 // [voice:Name] marks in edited sentences resolve through the cast.
 const castFor = (book, row) =>
   row.text.includes("[voice:") ? book.settings.cast || {} : undefined;
+/** The pronunciations a sentence uses: [written, spoken] pairs. */
+function sayFor(book, row) {
+  const text = `${titleOf(book, row) || ""} ${row.text}`.toLowerCase(),
+    used = Object.entries(book.settings.say || {}).filter(([written]) =>
+      text.includes(written.toLowerCase()),
+    );
+  return used.length ? used : undefined;
+}
 export function signatureFor(book, row) {
   return hashText(
     JSON.stringify({
@@ -26,6 +50,8 @@ export function signatureFor(book, row) {
       engine: NARRATION,
       voice: effectiveVoice(book, row),
       cast: castFor(book, row),
+      title: titleOf(book, row),
+      say: sayFor(book, row),
       version: 3,
     }),
   );
@@ -65,28 +91,29 @@ export async function loadVoiceFiles(assets, models, onProgress) {
       throw Error("voiceLoadFailed", { cause: error });
     }
 }
-/** Prepared sentences in a row from a position, up to the buffer size. Runs
- * on every player render, so it looks only as far ahead as it needs to. */
-export function readyRun(book, chapter, sentence) {
-  if (!rowAt(book, chapter, sentence)) return { count: 0, required: 0 };
-  let remaining = book.chapters[chapter].sentences.length - sentence;
-  for (let c = chapter + 1; c < book.chapters.length; c++)
-    remaining += book.chapters[c].sentences.length;
-  const required = Math.min(book.settings.buffer || 5, remaining);
-  let count = 0;
-  for (
-    let c = chapter, s = sentence;
-    c < book.chapters.length && count < required;
-  ) {
-    if (s >= book.chapters[c].sentences.length) {
+/** Whether listening can start at a sentence without running out: what is ready
+ * has to last for as long as the next sentence takes to make. */
+export function readyToPlay(book, chapter, sentence, rate = 1) {
+  const recent = Object.values(book.prepared).slice(-3),
+    // Seconds of work for each second that is heard.
+    pace = Math.max(0.1, ...recent.map((a) => a.rtf || 0)) * rate;
+  let ready = 0;
+  for (let c = chapter, s = sentence; c < book.chapters.length;) {
+    const text = book.chapters[c].sentences[s];
+    if (text === undefined) {
       c++;
       s = 0;
-    } else if (book.prepared[`${c}:${s}`]) {
-      count++;
-      s++;
-    } else break;
+      continue;
+    }
+    const audio = book.prepared[rowId(c, s)];
+    if (!audio)
+      // A device that cannot keep up gets a longer start.
+      return ready >= (pace < 0.8 ? pace * 1.5 * secondsOf(text) : 30);
+    ready += audio.duration || secondsOf(text);
+    if (ready >= 30) return true;
+    s++;
   }
-  return { count, required };
+  return true;
 }
 const UNREADABLE = new Set([
   "silentAudio",
@@ -102,10 +129,15 @@ export async function renderRow(engine, book, row) {
     text: row.text,
     voice: effectiveVoice(book, row),
     cast: book.settings.cast,
+    title: titleOf(book, row),
+    narrator: book.settings.voice,
+    say: sayFor(book, row),
+    rest: restAfter(book, row),
   });
   return {
     blob: encodeWav(result.samples, result.sampleRate),
     duration: result.duration,
+    lead: result.lead,
     rtf: result.rtf,
   };
 }
@@ -121,12 +153,14 @@ export class RenderQueue {
     this.state = { ...this.state, ...patch };
     this.onChange(this.state);
   }
-  async prepare(bookId, chapter = 0, sentence = 0) {
+  /** Makes the audio of a book from a sentence on: all of it, or the next
+   * `count` sentences. */
+  async prepare(bookId, chapter = 0, sentence = 0, count = Infinity) {
     const book = this.store.get(bookId);
     if (!book || book.deletedAt) throw Error("bookRemoved");
     if (!book.settings.voice) throw Error("voiceUnknown");
     if (this.running && this.bookId === bookId) {
-      this.order = preparationOrder(book, chapter, sentence);
+      this.order = preparationOrder(book, chapter, sentence).slice(0, count);
       this.paused = false;
       return this.running;
     }
@@ -135,7 +169,7 @@ export class RenderQueue {
       await this.running;
     }
     this.bookId = bookId;
-    this.order = preparationOrder(book, chapter, sentence);
+    this.order = preparationOrder(book, chapter, sentence).slice(0, count);
     this.paused = false;
     this.running = this.loop(bookId).finally(() => {
       this.running = null;
@@ -181,7 +215,7 @@ export class RenderQueue {
           prepared: Object.keys(book.prepared).length,
           total: sentenceCount(book),
         });
-        const { blob, duration, rtf } = await renderRow(
+        const { blob, duration, lead, rtf } = await renderRow(
           this.engine,
           book,
           row,
@@ -209,6 +243,7 @@ export class RenderQueue {
         }
         await this.store.putAudio(id, row.id, signature, blob, {
           duration,
+          lead,
           rtf,
         });
         const updated = this.store.get(id);

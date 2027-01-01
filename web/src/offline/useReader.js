@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { LibraryStore, rowAt, rowById } from "./library";
+import { LibraryStore, defaultSettings, rowAt, rowById } from "./library";
 import { AssetManager, removeOldAssets } from "./assets";
 import { LocalEngine, VOICES, defaultVoice, modelFor } from "./engines";
 import {
@@ -8,13 +8,15 @@ import {
   renderRow,
   modelsFor,
   loadVoiceFiles,
+  readyToPlay,
 } from "./render";
 import { encodeWav } from "./audio";
 import { AudioPlayer } from "./player";
 import { detectCharacters } from "./knowledge";
 import { analyzeSections } from "../browser/analysis";
 import { shiftParagraphs } from "../browser/paragraphs";
-import { errorCode } from "./format";
+import { downloadBlob, errorCode, fileName } from "./format";
+import { loadZip } from "./backup";
 import { voicesFor } from "./voices";
 
 export function useReader() {
@@ -24,7 +26,8 @@ export function useReader() {
     [errorFile, setErrorFile] = useState(null),
     [progress, setProgress] = useState(null),
     [preparation, setPreparation] = useState({ status: "idle" }),
-    [playback, setPlayback] = useState({ status: "idle" });
+    [playback, setPlayback] = useState({ status: "idle" }),
+    [saving, setSaving] = useState(null);
   const refs = useRef({}),
     lastFile = useRef(null);
   const sync = () => setBooks(refs.current.store.list());
@@ -55,6 +58,15 @@ export function useReader() {
         // Time updates arrive several times a second and change no book.
         if (!timeOnly) sync();
       },
+      // Also when the voice runs into a part without audio, or goes back to one.
+      onNeed: (id, { chapter, sentence }) =>
+        queue
+          .prepare(id, chapter, sentence, refs.current.saving ? 10 : undefined)
+          .catch((e) => {
+            showError(errorCode(e));
+            // Without new audio the player would wait forever.
+            if (player.state?.status === "buffering") player.pause();
+          }),
     });
     const queue = new RenderQueue({
       store,
@@ -100,6 +112,26 @@ export function useReader() {
       window.removeEventListener("pagehide", unload);
     };
   }, []);
+  // The screen stays on while the page follows the voice, except with a sleep
+  // timer. The browser lets go of the lock whenever the page is hidden.
+  const awake = playback.status === "playing" && !playback.sleepMinutes;
+  useEffect(() => {
+    if (!awake || !navigator.wakeLock) return;
+    let lock,
+      ended = false;
+    const hold = async () => {
+      if (document.visibilityState !== "visible") return;
+      lock = await navigator.wakeLock.request("screen").catch(() => {});
+      if (ended) lock?.release();
+    };
+    hold();
+    document.addEventListener("visibilitychange", hold);
+    return () => {
+      ended = true;
+      lock?.release();
+      document.removeEventListener("visibilitychange", hold);
+    };
+  }, [awake]);
   useEffect(() => {
     const warn = (e) => {
       if (books.some((b) => !b.keep)) {
@@ -198,6 +230,10 @@ export function useReader() {
             sourceFile: file,
             filename: file.name,
             characters: detectCharacters(parsed),
+            settings: {
+              ...defaultSettings(parsed.language),
+              voice: await usualVoice(parsed.language),
+            },
           };
           delete book.cover;
           added.push(await refs.current.store.add(book, keep));
@@ -234,31 +270,40 @@ export function useReader() {
     await refs.current.store.update(id, patch);
     sync();
   }
+  /** Changes the voices or pronunciations of a book. If it is being read aloud,
+   * reading goes on from the same sentence. */
   async function settings(id, patch) {
-    const book = refs.current.store.get(id);
-    refs.current.queue.pause();
-    const next = { ...book.settings, ...patch };
-    if (["voice", "cast"].some((k) => k in patch)) {
-      stopPlayback();
-      await update(id, { settings: next });
-      // Only the sentences whose voice changed lose their audio: find them
-      // all first, then remove them in one write.
-      const latest = refs.current.store.get(id),
-        stale = [];
-      for (const [row, a] of Object.entries(book.prepared)) {
-        const current = rowById(latest, row);
-        if (!current || (await signatureFor(latest, current)) !== a.signature)
-          stale.push([row, a.key]);
-      }
-      if (!stale.length) return;
-      await refs.current.store.deleteAudios(stale.map(([, key]) => key));
+    const { player, queue, store } = refs.current,
+      book = store.get(id),
+      { status, target, row } = player.state || {},
+      place =
+        player.bookId === id &&
+        ["playing", "starting", "buffering"].includes(status) &&
+        (status === "buffering" ? target : row);
+    queue.pause();
+    stopPlayback();
+    await update(id, { settings: { ...book.settings, ...patch } });
+    if (patch.voice)
+      await store.preference(`voice:${book.language}`, patch.voice);
+    // Only the sentences that change lose their audio: find them all first,
+    // then remove them in one write.
+    const latest = store.get(id),
+      stale = [];
+    for (const [name, a] of Object.entries(book.prepared)) {
+      const current = rowById(latest, name);
+      if (!current || (await signatureFor(latest, current)) !== a.signature)
+        stale.push([name, a.key]);
+    }
+    if (stale.length) {
+      await store.deleteAudios(stale.map(([, key]) => key));
       await update(id, (b) => {
         const prepared = { ...b.prepared };
-        for (const [row, key] of stale)
-          if (prepared[row]?.key === key) delete prepared[row];
+        for (const [name, key] of stale)
+          if (prepared[name]?.key === key) delete prepared[name];
         return { prepared };
       });
-    } else await update(id, { settings: next });
+    }
+    if (place) await listen(id, place.chapter, place.sentence);
   }
   async function changeLanguage(id, language) {
     if (!["en", "es"].includes(language)) throw Error("unsupportedLanguage");
@@ -273,7 +318,11 @@ export function useReader() {
     const patch = {
       language,
       prepared: {},
-      settings: { ...book.settings, cast: {}, voice: defaultVoice(language) },
+      settings: {
+        ...book.settings,
+        cast: {},
+        voice: await usualVoice(language),
+      },
       languageDetection: {
         ...book.languageDetection,
         source: "manual",
@@ -285,6 +334,13 @@ export function useReader() {
   }
   function stopPlayback() {
     refs.current.player.stop();
+  }
+  /** The voice chosen last for a language, for new books in it. */
+  async function usualVoice(language) {
+    const saved = await refs.current.store.preference(`voice:${language}`);
+    return voicesFor(VOICES, language).some((v) => v.id === saved)
+      ? saved
+      : defaultVoice(language);
   }
   // The saved voice when it reads the book's language, otherwise the first
   // voice for that language.
@@ -303,12 +359,18 @@ export function useReader() {
     if (voice !== book.settings.voice)
       await update(id, { settings: { ...book.settings, voice } });
     await refs.current.player.start(id, chapter, sentence);
-    refs.current.queue.prepare(id, chapter, sentence).catch((e) => {
-      showError(errorCode(e));
-      // Without new audio the player would wait forever.
-      if (refs.current.player.state?.status === "buffering")
-        refs.current.player.pause();
-    });
+  }
+  /** Makes the next sentences of an open book, so that Play answers at once.
+   * Only with a voice that is already on this device. */
+  async function warm(id) {
+    const { assets, queue, store } = refs.current,
+      book = store.get(id);
+    if (narrationVoice(book) !== book.settings.voice) return;
+    for (const model of modelsFor(book))
+      if (!(await assets.status(model)).ready) return;
+    const { chapter, sentence } = store.get(id)?.position || {};
+    if (!queue.running && !readyToPlay(store.get(id), chapter, sentence))
+      await queue.prepare(id, chapter, sentence, 3);
   }
   function togglePlayback(book) {
     const { player } = refs.current,
@@ -324,18 +386,97 @@ export function useReader() {
       listen(book.id, chapter, sentence).catch((e) => showError(errorCode(e)));
     }
   }
-  async function preview(book, voice = narrationVoice(book), onProgress) {
+  async function preview(
+    book,
+    voice = narrationVoice(book),
+    onProgress,
+    text = book.language === "es"
+      ? "Una habitación tranquila, un libro abierto y una voz que te acompaña."
+      : "A quiet room, an open book, and a voice that keeps you company.",
+  ) {
     showError(null);
     if (!voice) throw Error("noVoicesForLanguage");
-    const text =
-      book.language === "es"
-        ? "Una habitación tranquila, un libro abierto y una voz que te acompaña."
-        : "A quiet room, an open book, and a voice that keeps you company.";
     await refs.current.player.preview(async () => {
       await loadVoiceFiles(refs.current.assets, [modelFor(voice)], onProgress);
       const result = await refs.current.engine.synthesize({ text, voice });
       return encodeWav(result.samples, result.sampleRate);
     });
+  }
+  /** Saves one section, or the whole book, as MP3. Sentences without audio are
+   * narrated first. */
+  async function saveAudio(id, chapter) {
+    const { queue, store } = refs.current,
+      book = store.get(id),
+      chapters = (
+        chapter === undefined ? [...book.chapters.keys()] : [chapter]
+      ).filter((c) => book.chapters[c].sentences.length),
+      total = chapters.reduce(
+        (n, c) => n + book.chapters[c].sentences.length,
+        0,
+      ),
+      job = { id, chapter, done: 0, total };
+    showError(null);
+    refs.current.saving = job;
+    setSaving(job);
+    const clipOf = async (c, s) => {
+      const audio = store.get(id)?.prepared[`${c}:${s}`];
+      return audio && store.getAudio(audio.key);
+    };
+    try {
+      const { encodeMp3 } = await import("./mp3"),
+        files = [];
+      for (const c of chapters) {
+        const { sentences, title } = book.chapters[c],
+          clips = [];
+        for (let s = 0; s < sentences.length; s++) {
+          let clip;
+          // The player may ask for other sentences in between.
+          while (!(clip = await clipOf(c, s)) && refs.current.saving === job) {
+            await queue.prepare(id, c, s, sentences.length - s);
+            if (queue.state.status === "paused") throw Error("cancelled");
+          }
+          if (refs.current.saving !== job) throw Error("cancelled");
+          clips.push(clip);
+          setSaving({ ...job, done: ++job.done });
+        }
+        files.push({
+          name: fileName(`${String(c + 1).padStart(3, "0")} ${title}`, "mp3"),
+          blob: await encodeMp3(clips, {
+            title,
+            album: book.title,
+            artist: book.author,
+            track: `${c + 1}/${book.chapters.length}`,
+            cover: book.coverBlob,
+          }),
+        });
+      }
+      if (chapter !== undefined) downloadBlob(files[0].blob, files[0].name);
+      else {
+        const zip = new (await loadZip())();
+        for (const { name, blob } of files) zip.file(name, blob);
+        downloadBlob(
+          await zip.generateAsync({ type: "blob" }),
+          fileName(book.title, "zip"),
+        );
+      }
+    } catch (e) {
+      if (e.message !== "cancelled") throw e;
+    } finally {
+      if (refs.current.saving === job) cancelSaving();
+    }
+  }
+  function cancelSaving() {
+    refs.current.saving = null;
+    setSaving(null);
+  }
+  /** Frees the space of a book's narration. It can be made again. */
+  async function deleteAudio(id) {
+    refs.current.queue.stop(id);
+    stopPlayback();
+    await refs.current.store.deleteAudios(
+      Object.values(refs.current.store.get(id).prepared).map((a) => a.key),
+    );
+    await update(id, { prepared: {} });
   }
   async function remove(id) {
     refs.current.queue.stop(id);
@@ -429,7 +570,7 @@ export function useReader() {
       row = rowAt(book, chapter, sentence);
     const signature = await signatureFor(book, row);
     await loadVoiceFiles(refs.current.assets, modelsFor(book));
-    const { blob, duration, rtf } = await renderRow(
+    const { blob, duration, lead, rtf } = await renderRow(
       refs.current.engine,
       book,
       row,
@@ -445,6 +586,7 @@ export function useReader() {
       throw Error("sentenceChanged");
     await refs.current.store.putAudio(id, row.id, signature, blob, {
       duration,
+      lead,
       rtf,
     });
     sync();
@@ -458,6 +600,7 @@ export function useReader() {
     progress,
     preparation,
     playback,
+    saving,
     voices: VOICES,
     refs,
     sync,
@@ -470,8 +613,12 @@ export function useReader() {
     settings,
     changeLanguage,
     listen,
+    warm,
     togglePlayback,
     preview,
+    saveAudio,
+    cancelSaving,
+    deleteAudio,
     remove,
     undo,
     edit,

@@ -1,5 +1,6 @@
 import { guardInferenceFetch } from "./assets";
 import { speechParts, concatenate, audioStats } from "./audio";
+import { pronounced } from "./tts/spoken";
 import { voiceById } from "./engines";
 import { isWasmAbort } from "./wasm";
 // Only cached, hash-checked voice files can be read here; nothing is uploaded.
@@ -32,10 +33,18 @@ async function synthesize({ id, options }) {
   try {
     const main = voiceById(options.voice);
     if (!main) throw Error("voiceUnknown");
+    // The first sentence also loads the engine, which says nothing about speed.
+    await adapterFor(main.engine);
     const started = performance.now(),
-      parts = [];
+      parts = [],
+      title = options.title
+        ? [{ text: options.title, voice: options.narrator }, { pause: 0.5 }]
+        : [];
     let rate;
-    for (const part of speechParts(options.text, main.id, options.cast)) {
+    for (const part of [
+      ...title,
+      ...speechParts(options.text, main.id, options.cast),
+    ]) {
       if (part.pause !== undefined) {
         parts.push(part);
         continue;
@@ -45,7 +54,10 @@ async function synthesize({ id, options }) {
       if (!voice || voice.engine !== main.engine) throw Error("invalidVoice");
       const result = await (
         await adapterFor(main.engine)
-      ).synthesize({ text: part.text.trim(), voice: voice.id });
+      ).synthesize({
+        text: pronounced(part.text.trim(), options.say),
+        voice: voice.id,
+      });
       if (rate && rate !== result.sampleRate) throw Error("mixedSampleRates");
       rate = result.sampleRate;
       parts.push(result.samples);
@@ -53,6 +65,7 @@ async function synthesize({ id, options }) {
     rate ||= 24000;
     // A sentence with nothing to say ("* * *") becomes a short pause.
     if (!parts.some((p) => p.pause === undefined)) parts.push({ pause: 0.4 });
+    if (options.rest) parts.push({ pause: options.rest });
     const samples = concatenate(
       parts.map((p) =>
         p.pause !== undefined
@@ -75,6 +88,7 @@ async function synthesize({ id, options }) {
           samples,
           sampleRate: rate,
           duration: stats.duration,
+          lead: title.length ? parts[0].length / rate + 0.5 : 0,
           rtf: seconds / Math.max(stats.duration, 0.001),
         },
       },

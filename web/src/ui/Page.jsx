@@ -171,6 +171,9 @@ export default function Page({
       ? playback.row.sentence
       : -1;
 
+  // The section's title is read before its first sentence.
+  const announcing = spoken === 0 && playback.time < playback.lead;
+
   const elementOf = (s) =>
     scroll.current?.querySelector(`[data-sentence="${chapter}:${s}"]`);
   /** Where a sentence starts, as a fraction of the page's visible height. */
@@ -282,7 +285,11 @@ export default function Page({
     >
       <article>
         <header ref={heading}>
-          <h1>{section.title}</h1>
+          <h1>
+            <span className={announcing ? "lit" : undefined}>
+              {section.title}
+            </span>
+          </h1>
         </header>
         <div
           className="page-text"
@@ -305,7 +312,7 @@ export default function Page({
                   section={section}
                   first={first}
                   end={end}
-                  speaking={within(spoken)}
+                  speaking={announcing ? -1 : within(spoken)}
                   active={active === null ? -1 : within(active)}
                   found={
                     match?.chapter === chapter ? within(match.sentence) : -1

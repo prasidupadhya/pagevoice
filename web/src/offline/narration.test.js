@@ -9,10 +9,16 @@ import {
   voiceById,
 } from "./engines";
 import { encodeWav, speechParts } from "./audio";
-import { RenderQueue, signatureFor, modelsFor, readyRun } from "./render";
+import {
+  RenderQueue,
+  signatureFor,
+  modelsFor,
+  readyToPlay,
+  renderRow,
+} from "./render";
 import { MODEL_GROUPS } from "./assets";
 import { voicesFor } from "./voices";
-import { migratedSettings } from "./library";
+import { migratedSettings, rowById } from "./library";
 
 beforeEach(() => {
   vi.stubGlobal("crypto", webcrypto);
@@ -23,7 +29,7 @@ afterEach(() => vi.unstubAllGlobals());
 const book = (patch = {}) => ({
   id: "b",
   language: "en",
-  settings: { engine: "local", voice: "hadley", cast: {}, buffer: 5 },
+  settings: { engine: "local", voice: "hadley", cast: {} },
   characters: { speakers: {}, characters: [] },
   chapters: [{ title: "One", sentences: ["Hello there.", "A second line."] }],
   prepared: {},
@@ -141,11 +147,55 @@ it("knows which voice files a book needs, including cast voices", () => {
   ).toEqual(["kokoro", "sharvard"]);
 });
 
-it("waits for a short buffer before playback, never longer than the book", () => {
-  const b = book();
-  expect(readyRun(b, 0, 0)).toEqual({ count: 0, required: 2 });
-  b.prepared["0:0"] = {};
-  expect(readyRun(b, 0, 0).count).toBe(1);
+it("starts with what the device's speed needs", () => {
+  const b = book(),
+    ready = (duration, rtf) => ({ duration, rtf });
+  expect(readyToPlay(b, 0, 0)).toBe(false);
+  b.prepared = { "0:0": ready(2, 0.3) };
+  expect(readyToPlay(b, 0, 0)).toBe(true);
+  // At twice the speed there is half the time to make the next sentence.
+  b.chapters[0].sentences[1] = "A much longer sentence. ".repeat(4);
+  expect(readyToPlay(b, 0, 0, 0.5)).toBe(true);
+  expect(readyToPlay(b, 0, 0, 2)).toBe(false);
+  // Everything up to the end of the book is always enough.
+  b.prepared["0:1"] = ready(1, 5);
+  expect(readyToPlay(b, 0, 0)).toBe(true);
+});
+
+it("reads a section's title first, rests between paragraphs, and says names as asked", async () => {
+  const b = book({
+      chapters: [
+        {
+          title: "I. Hermione",
+          sentences: ["One.", "Two."],
+          paragraphs: [0, 1],
+        },
+        { title: "Section 2", sentences: ["Hermione left."] },
+      ],
+    }),
+    asked = [],
+    engine = {
+      synthesize: async (options) => {
+        asked.push(options);
+        return { samples: new Float32Array(10), sampleRate: 24000 };
+      },
+    };
+  b.settings.say = { Hermione: "Her-my-oh-nee", Ron: "Ronn" };
+  for (const id of ["0:0", "0:1", "1:0"])
+    await renderRow(engine, b, rowById(b, id));
+  // A number the app gave a section is not a title.
+  expect(asked.map((o) => o.title)).toEqual([
+    "I. Hermione.",
+    undefined,
+    undefined,
+  ]);
+  expect(asked.map((o) => o.rest)).toEqual([0.4, 1.2, 1.2]);
+  expect(asked[2].say).toEqual([["Hermione", "Her-my-oh-nee"]]);
+  expect(asked[1].say).toBeUndefined();
+  // Only the sentences with the word are made again.
+  const before = await signatureFor(b, rowById(b, "0:1"));
+  b.settings.say = {};
+  expect(await signatureFor(b, rowById(b, "0:1"))).toBe(before);
 });
 
 it("the engine client sends text only to its own worker and reports failures plainly", async () => {
@@ -173,7 +223,6 @@ it("the engine client sends text only to its own worker and reports failures pla
   expect(posted[0].options).toEqual({
     text: "Hi.",
     voice: "hadley",
-    cast: {},
   });
   await expect(
     engine.synthesize({ text: "bad", voice: "hadley" }),
@@ -300,8 +349,4 @@ it("steps between sentences across sections, skipping empty ones", async () => {
   expect(rowAfter(b, 2, 0, 1)).toBeUndefined();
   expect(rowAfter(b, 0, 0, -1)).toBeUndefined();
   expect(rowAt(b, 1, 0)).toBeUndefined();
-  // The buffer looks ahead across the empty section and stops at its size.
-  b.prepared = { "0:1": {}, "2:0": {} };
-  expect(readyRun(b, 0, 1)).toEqual({ count: 2, required: 2 });
-  expect(readyRun(b, 1, 0)).toEqual({ count: 0, required: 0 });
 });
