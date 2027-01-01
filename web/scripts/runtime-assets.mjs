@@ -16,6 +16,11 @@ const groups = {
     "node_modules/onnxruntime-web/dist",
     /^ort-wasm-simd-threaded\.(?:wasm|mjs)$/,
   ],
+  // The same runtime for the graphics chip.
+  "ort-webgpu": [
+    "node_modules/onnxruntime-web/dist",
+    /^ort-wasm-simd-threaded\.asyncify\.(?:wasm|mjs)$/,
+  ],
   ocr: [
     "node_modules/tesseract.js-core",
     /^tesseract-core-(?:(?:relaxed)?simd-)?lstm\.wasm(?:\.js)?$/,

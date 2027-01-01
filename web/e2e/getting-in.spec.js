@@ -105,7 +105,7 @@ test("a saved web page opens as its article, and can be read again", async ({
   await expect(
     page.getByRole("heading", { name: "Tides", level: 1 }),
   ).toBeVisible();
-  await expect(page.locator(".page-text")).toHaveText(
+  await expect(page.locator(".page-text p")).toHaveText(
     /^\s*They come and go\./u,
   );
   const [book] = await books(page);
@@ -138,4 +138,44 @@ test("files shared with the installed app are added", async ({
     page.getByRole("heading", { name: "the sea", level: 1 }),
   ).toBeVisible();
   expect(new URL(page.url()).pathname).toBe("/app/");
+});
+
+test("nothing moves while a free book is on its way", async ({ page }) => {
+  let arrive;
+  const arrived = new Promise((r) => (arrive = r));
+  await page.route("**/samples/alice.epub", async (route) => {
+    await arrived;
+    await route.continue();
+  });
+  await page.goto("/app/");
+  const book = page.getByRole("button", { name: /Lewis Carroll/ }),
+    before = await book.boundingBox();
+  await book.click();
+  await expect(page.getByText(/^Fetching Alice/)).toBeVisible();
+  expect(await book.boundingBox()).toEqual(before);
+  arrive();
+  await expect(page.locator(".sentence").first()).toBeVisible();
+  await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
+});
+
+test("a removed book can be brought back, and is gone for good after that", async ({
+  page,
+}) => {
+  await page.goto("/app/#sample=peter-rabbit");
+  await expect(page.locator(".sentence").first()).toBeVisible();
+  await toLibrary(page);
+  const remove = async () => {
+    await page.locator(".shelf-grid .icon-button").first().click();
+    await page.getByRole("button", { name: "Remove book" }).click();
+    await expect(page.locator(".toast")).toContainText("Peter Rabbit");
+  };
+  await remove();
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.locator(".shelf-grid")).toContainText("Peter Rabbit");
+  await expect(page.locator(".toast")).toHaveCount(0);
+  await remove();
+  expect(await books(page)).toHaveLength(1);
+  // The offer waits while the pointer rests on it.
+  await page.mouse.move(5, 5);
+  await expect.poll(() => books(page), { timeout: 15000 }).toHaveLength(0);
 });

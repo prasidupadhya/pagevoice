@@ -1,33 +1,31 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Type, Minus, Plus } from "lucide-react";
-import { FONTS, TEXT_SIZES, THEMES, WIDTHS } from "./prefs";
+import Segmented from "./Segmented";
+import { useLeaving } from "./motion";
+import { FONTS, SPACINGS, TEXT_SIZES, THEMES, WIDTHS } from "./prefs";
 const WIDTH_LABELS = {
   narrow: "widthNarrow",
   medium: "widthMedium",
   wide: "widthWide",
 };
 
+const SPACING_LABELS = {
+  close: "spacingClose",
+  normal: "spacingNormal",
+  open: "spacingOpen",
+};
 const FONT_LABELS = { serif: "fontBook", sans: "fontClear" };
 
 function Choice({ legend, options, value, onChange }) {
-  const name = useId();
   return (
     <fieldset>
       <legend>{legend}</legend>
-      <div className="segmented">
-        {options.map(([option, label]) => (
-          <label key={option} data-option={option}>
-            <input
-              type="radio"
-              name={name}
-              value={option}
-              checked={value === option}
-              onChange={() => onChange(option)}
-            />
-            <span>{label}</span>
-          </label>
-        ))}
-      </div>
+      <Segmented
+        label={legend}
+        options={options.map(([id, text]) => ({ id, text, "data-option": id }))}
+        value={value}
+        onChange={onChange}
+      />
     </fieldset>
   );
 }
@@ -37,6 +35,8 @@ export default function DisplayMenu({ prefs, setPref, t }) {
   const [open, setOpen] = useState(false),
     root = useRef(null),
     button = useRef(null),
+    menu = useRef(null),
+    shown = useLeaving(open, menu),
     id = useId();
   useEffect(() => {
     if (!open) return;
@@ -59,7 +59,15 @@ export default function DisplayMenu({ prefs, setPref, t }) {
   }, [open]);
   const size = TEXT_SIZES.indexOf(prefs.textSize);
   return (
-    <div className="popover-root" ref={root}>
+    <div
+      className="popover-root"
+      ref={root}
+      onBlur={({ relatedTarget }) => {
+        // The Tab key has led out of it.
+        if (relatedTarget && !root.current.contains(relatedTarget))
+          setOpen(false);
+      }}
+    >
       <button
         ref={button}
         className="icon-button"
@@ -71,8 +79,13 @@ export default function DisplayMenu({ prefs, setPref, t }) {
       >
         <Type size={20} />
       </button>
-      {open && (
-        <div className="popover" id={id}>
+      {shown && (
+        <div
+          className={`popover ${open ? "" : "is-leaving"}`}
+          id={id}
+          ref={menu}
+          inert={!open}
+        >
           <Choice
             legend={t("theme")}
             options={THEMES.map((v) => [v, t(v)])}
@@ -107,6 +120,15 @@ export default function DisplayMenu({ prefs, setPref, t }) {
               </button>
             </div>
           </fieldset>
+          <Choice
+            legend={t("lineSpacing")}
+            options={Object.keys(SPACINGS).map((v) => [
+              v,
+              t(SPACING_LABELS[v]),
+            ])}
+            value={prefs.spacing}
+            onChange={(v) => setPref("spacing", v)}
+          />
           <Choice
             legend={t("lineWidth")}
             options={WIDTHS.map((v) => [v, t(WIDTH_LABELS[v])])}

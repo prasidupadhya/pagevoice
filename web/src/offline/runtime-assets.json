@@ -11,6 +11,18 @@
       "sha256": "4b884c203b0fa48d057be3332c65513ff85aa3c5bddd6946acc0fab7ecda001d"
     }
   ],
+  "ort-webgpu": [
+    {
+      "url": "/runtime/ort-webgpu/ort-wasm-simd-threaded.asyncify.mjs",
+      "size": 53457,
+      "sha256": "59cf781530e1a16df2a291d78798e3ec1152467edaec402d6f9599d85047c302"
+    },
+    {
+      "url": "/runtime/ort-webgpu/ort-wasm-simd-threaded.asyncify.wasm",
+      "size": 28747738,
+      "sha256": "ca319e9539cd0f1e291cf56074760121eaf39650f5dbf84b6e52c07f4b2944ec"
+    }
+  ],
   "ocr": [
     {
       "url": "/runtime/ocr/tesseract-core-lstm.wasm",

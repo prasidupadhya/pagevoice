@@ -40,7 +40,11 @@ export default function PlayerBar({
   voiceReady,
   rate,
   secondsLeft,
+  summary,
+  line,
   onRate,
+  onToggle,
+  silent,
   onVoice,
   onSeek,
   onLocate,
@@ -48,8 +52,7 @@ export default function PlayerBar({
   const [expanded, setExpanded] = useState(false),
     [deleting, setDeleting] = useState(false);
   const { player, queue } = api.refs.current;
-  const row = playback.row || position,
-    section = book.chapters[row.chapter] || book.chapters[0],
+  const section = book.chapters[position.chapter] || book.chapters[0],
     status = playback.status || "idle",
     playing = status === "playing",
     waiting = ["buffering", "starting"].includes(status),
@@ -73,7 +76,7 @@ export default function PlayerBar({
       className={`player ${expanded ? "is-expanded" : ""}`}
       aria-label={t("audioPlayer")}
     >
-      <BookLine book={book} row={row} t={t} onSeek={onSeek} />
+      {line || <BookLine book={book} row={position} t={t} onSeek={onSeek} />}
       {voiceReady ? null : (
         <p className="player-notice">
           {t("voiceMissing")}{" "}
@@ -88,15 +91,19 @@ export default function PlayerBar({
           onClick={onLocate}
           title={t("showPosition")}
         >
-          <span className="player-title">{section.title}</span>
+          <span className="player-title">
+            {summary ? `${t("summary")} · ${summary.title}` : section.title}
+          </span>
           <span className="player-sub">
             {waiting && (
               <LoaderCircle className="spin" size={14} aria-hidden="true" />
             )}
-            <span className="player-status">{statusText()}</span>
-            {!waiting && (
+            {!silent && <span className="player-status">{statusText()}</span>}
+            {!waiting && !(silent && summary) && (
               <span className="player-count">
-                {t("leftInSection", { time: timeText(secondsLeft, t) })}
+                {t(summary ? "timeLeft" : "leftInSection", {
+                  time: timeText(secondsLeft, t),
+                })}
               </span>
             )}
           </span>
@@ -119,7 +126,8 @@ export default function PlayerBar({
                   ? "tapAudio"
                   : "play",
             )}
-            onClick={() => api.togglePlayback(book)}
+            onClick={onToggle}
+            disabled={silent}
           >
             {playing || waiting ? (
               <Pause size={24} fill="currentColor" strokeWidth={0} />
@@ -236,7 +244,7 @@ export default function PlayerBar({
                 <button
                   className="small"
                   disabled={!voiceReady || !!saving}
-                  onClick={() => save(row.chapter)}
+                  onClick={() => save(position.chapter)}
                 >
                   <Download size={16} aria-hidden="true" />
                   {t("saveSection")}

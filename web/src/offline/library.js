@@ -157,8 +157,9 @@ export const rowById = (book, id) => {
   const [chapter, sentence] = id.split(":").map(Number);
   return rowAt(book, chapter, sentence);
 };
-/** The sentence `delta` sentences away, across section boundaries. */
-export function rowAfter(book, chapter, sentence, delta) {
+/** The sentence `delta` sentences away, across section boundaries. In a
+ * summary, the next one of it in that direction. */
+export function rowAfter(book, chapter, sentence, delta, only) {
   let c = chapter,
     s = sentence + delta;
   while (c >= 0 && c < book.chapters.length) {
@@ -169,7 +170,8 @@ export function rowAfter(book, chapter, sentence, delta) {
     } else if (s >= length) {
       s -= length;
       c++;
-    } else return rowAt(book, c, s);
+    } else if (only && !only.has(rowId(c, s))) s += Math.sign(delta);
+    else return rowAt(book, c, s);
   }
 }
 export const sentenceCount = (book) =>
@@ -331,7 +333,8 @@ export class LibraryStore {
       if (!retained.has(name)) await this.removeFile(name);
   }
   list() {
-    return [...this.books.values()].filter((b) => !b.deletedAt);
+    // Text that is only read aloud is not on the shelf.
+    return [...this.books.values()].filter((b) => !b.deletedAt && !b.madeFrom);
   }
   get(id) {
     return this.books.get(id);

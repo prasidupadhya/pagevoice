@@ -3,8 +3,10 @@ import { NARRATION, modelFor } from "./engines";
 import { encodeWav, speechParts } from "./audio";
 import { secondsOf } from "./format";
 import { SECTION } from "../browser/languages";
-export function preparationOrder(book, chapter = 0, sentence = 0) {
-  const all = rowsOf(book),
+/** All sentences from a place on, and then those before it. `only` holds the ids
+ * of a summary's sentences. */
+export function preparationOrder(book, chapter = 0, sentence = 0, only) {
+  const all = rowsOf(book).filter((r) => !only || only.has(r.id)),
     position = all.findIndex(
       (r) => r.chapter === chapter && r.sentence === sentence,
     );
@@ -100,7 +102,7 @@ export async function loadVoiceFiles(assets, models, onProgress) {
 }
 /** Whether listening can start at a sentence without running out: what is ready
  * has to last for as long as the next sentence takes to make. */
-export function readyToPlay(book, chapter, sentence, rate = 1) {
+export function readyToPlay(book, chapter, sentence, rate = 1, only) {
   const recent = Object.values(book.prepared).slice(-3),
     // Seconds of work for each second that is heard.
     pace = Math.max(0.1, ...recent.map((a) => a.rtf || 0)) * rate;
@@ -112,7 +114,12 @@ export function readyToPlay(book, chapter, sentence, rate = 1) {
       s = 0;
       continue;
     }
-    const audio = book.prepared[rowId(c, s)];
+    const id = rowId(c, s),
+      audio = book.prepared[id];
+    if (only && !only.has(id)) {
+      s++;
+      continue;
+    }
     if (!audio)
       // A device that cannot keep up gets a longer start.
       return ready >= (pace < 0.8 ? pace * 1.5 * secondsOf(text) : 30);
@@ -161,13 +168,17 @@ export class RenderQueue {
     this.onChange(this.state);
   }
   /** Makes the audio of a book from a sentence on: all of it, or the next
-   * `count` sentences. */
-  async prepare(bookId, chapter = 0, sentence = 0, count = Infinity) {
+   * `count` sentences, or those of a summary. */
+  async prepare(bookId, chapter = 0, sentence = 0, count = Infinity, only) {
     const book = this.store.get(bookId);
     if (!book || book.deletedAt) throw Error("bookRemoved");
     if (!book.settings.voice) throw Error("voiceUnknown");
+    const order = preparationOrder(book, chapter, sentence, only).slice(
+      0,
+      count,
+    );
     if (this.running && this.bookId === bookId) {
-      this.order = preparationOrder(book, chapter, sentence).slice(0, count);
+      this.order = order;
       this.paused = false;
       return this.running;
     }
@@ -176,7 +187,7 @@ export class RenderQueue {
       await this.running;
     }
     this.bookId = bookId;
-    this.order = preparationOrder(book, chapter, sentence).slice(0, count);
+    this.order = order;
     this.paused = false;
     this.running = this.loop(bookId).finally(() => {
       this.running = null;

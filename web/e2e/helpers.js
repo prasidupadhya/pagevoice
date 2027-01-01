@@ -54,12 +54,12 @@ async function upload(page, path) {
   });
 }
 // The tools of a sentence appear once it is chosen.
-async function sentenceTool(page, name, sentence = 1) {
-  await page
-    .locator(".sentence-text")
-    .nth(sentence - 1)
-    .click();
-  await page
+async function sentenceTool(page, name, sentence = 1, section = 1) {
+  const chosen = page.locator(
+    `[data-sentence="${section - 1}:${sentence - 1}"]`,
+  );
+  await chosen.locator(".sentence-text").click();
+  await chosen
     .getByRole("button", { name: `${name} · ${sentence}`, exact: true })
     .click();
 }

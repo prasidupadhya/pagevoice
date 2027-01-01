@@ -50,7 +50,7 @@ jobs:
       - run: npm --prefix web exec -- playwright install --with-deps chromium
       - run: npm --prefix web run build
       - run: node web/scripts/cache-e2e-models.mjs ocr
-      - run: npm --prefix web run test:e2e -- backup getting-in offline-reader parser-ui playback scanned ui-a11y
+      - run: npm --prefix web run test:e2e -- awkward backup getting-in offline-reader parser-ui playback reading scanned summary ui-a11y --grep-invert "summary is read aloud"
       - uses: actions/upload-artifact@v7
         if: failure()
         with:

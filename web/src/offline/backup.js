@@ -93,6 +93,10 @@ const backupBook = record(
       {},
     ),
     manualSpeakers: table(text, rowName),
+    written: table(
+      list(record({ sentence: index, end: index, text: list(text) }, {})),
+      only((v) => /^\d{1,6}$/u.test(v)),
+    ),
     settings: record(
       { engine: text, voice: text, cast: table(text) },
       { say: table(text) },

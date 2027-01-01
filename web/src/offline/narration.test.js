@@ -68,6 +68,7 @@ it("offers on-device voices for every book language, each with pinned files", ()
     "kitten-hi",
     "juneli",
     "ocr",
+    "writer",
   ]);
 });
 

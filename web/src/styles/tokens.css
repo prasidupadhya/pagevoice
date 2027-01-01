@@ -3,6 +3,27 @@
 @import "@fontsource-variable/noto-serif-devanagari/wght.css";
 @import "@fontsource-variable/source-serif-4/opsz.css";
 
+/* Until the fonts are there, ones that every computer has stand in, set as wide
+   and as tall, so that nothing moves when they arrive. */
+@font-face {
+  font-family: "Source Serif Stand-in";
+  src: local("Georgia");
+  font-weight: 100 900;
+  size-adjust: 98%;
+  ascent-override: 105.7%;
+  descent-override: 34.2%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Hanken Grotesk Stand-in";
+  src: local("Arial"), local("Helvetica"), local("Roboto");
+  font-weight: 100 900;
+  size-adjust: 97.5%;
+  ascent-override: 102.6%;
+  descent-override: 31.1%;
+  line-gap-override: 0%;
+}
+
 /*
  * PageVoice: ink on paper, and one colour. Highlighter yellow marks where the
  * voice is (the sentence being read, the play button, the place in the book)
@@ -11,9 +32,11 @@
  * the book's. Noto Serif sets Hindi and Nepali. Themes only change these colours.
  */
 :root {
-  --sans: "Hanken Grotesk Variable", system-ui, sans-serif;
+  --sans:
+    "Hanken Grotesk Variable", "Hanken Grotesk Stand-in", system-ui, sans-serif;
   --serif:
-    "Source Serif 4 Variable", "Noto Serif Devanagari Variable", Georgia, serif;
+    "Source Serif 4 Variable", "Source Serif Stand-in",
+    "Noto Serif Devanagari Variable", Georgia, serif;
   --legible: "Atkinson Hyperlegible Next Variable", system-ui, sans-serif;
 
   --text-sm: 0.9375rem;
@@ -259,6 +282,9 @@ button,
   -webkit-tap-highlight-color: transparent;
   transition:
     background-color 140ms,
+    border-color 140ms,
+    color 140ms,
+    opacity 140ms,
     transform 140ms var(--ease);
 }
 button svg {

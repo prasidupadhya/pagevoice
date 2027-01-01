@@ -46,11 +46,28 @@ three are self-hosted, under the SIL Open Font License.
 
 ## The reader
 
-- One bar at the top, one player at the bottom, and the text between them.
+- One bar at the top, one player at the bottom, and the text between them. On a phone the
+  bars lie over the text and leave while someone reads on. They come back as soon as the
+  page is pulled down, and the player stays while the book is being read aloud.
+- The book is one page from the first section to the last. There is nothing to press at
+  the end of a section, and no page that turns by accident.
+- Whatever moves the place in the book offers the way back to it.
 - The line above the player is the whole book. Each section is a segment as long as its
   text. The dark part has audio ready. It can be dragged or moved with the arrow keys.
 - Tools for a sentence appear when the sentence is chosen, not on every line.
 - The page follows the voice, and stops following when the reader scrolls away.
+- The Tab key stops at one sentence of the page, and the arrow keys lead to the others, so
+  the player is never more than a few keys away.
+- A summary says where it comes from: each part leads to its place in the book. What an AI
+  model wrote is marked as such.
+
+## Notices and motion
+
+- What comes up by itself (an import, an error, a message) lies over the page. Nothing on
+  the page moves because of it.
+- What opens over the page comes and goes with transitions, so it can be closed while it
+  is still opening. It leaves faster than it came.
+- Until the typefaces are there, Georgia and Arial stand in, set as wide and as tall.
 
 ## Themes
 
@@ -61,5 +78,6 @@ theme follows the system.
 
 `web/e2e/ui-a11y.spec.js` runs axe (WCAG 2.2 A and AA) on the empty library and the
 reader, at 360, 375, 768 and 1440 pixels in all three themes, and fails on sideways
-scrolling. Motion is limited to the highlighter stroke and short transitions, and stops
-with `prefers-reduced-motion`.
+scrolling. `awkward.spec.js` does the same with books that are hard to fit: endless titles,
+none at all, right-to-left text and 1,284 sections. Motion is limited to the highlighter
+stroke and short transitions, and stops with `prefers-reduced-motion`.

@@ -216,3 +216,70 @@ it("never plays a voice sample and the book together", async () => {
   expect(audio.play).toHaveBeenCalledTimes(3);
   player.dispose();
 });
+
+it("a sleep timer gets quiet first and remembers where it was set", async () => {
+  vi.useFakeTimers();
+  const { book, audio, player } = setup();
+  for (let i = 0; i < 30; i++)
+    book.prepared[`0:${i}`] = { key: "a", duration: 9, rtf: 0.1 };
+  await player.start("b", 0, 2);
+  player.sleep(15);
+  await player.next();
+  await player.next();
+  vi.advanceTimersByTime((15 * 60 - 10) * 1000);
+  expect(audio.volume).toBeCloseTo(0.5, 1);
+  expect(player.state.status).toBe("playing");
+  vi.advanceTimersByTime(11000);
+  expect(player.state.status).toBe("paused");
+  expect(player.state.sleepMinutes).toBe(0);
+  expect(audio.volume).toBe(1);
+  expect(book.awakeAt).toEqual({ chapter: 0, sentence: 2 });
+  expect(book.position).toEqual({ chapter: 0, sentence: 4 });
+  player.dispose();
+  vi.useRealTimers();
+});
+
+it("starts the sentence again after a long pause, and not after a short one", async () => {
+  const { book, audio, player } = setup(),
+    now = vi.spyOn(Date, "now").mockReturnValue(0);
+  book.prepared["0:0"] = { key: "a", duration: 9, rtf: 0.1 };
+  await player.start("b", 0, 0);
+  audio.currentTime = 5;
+  player.pause();
+  now.mockReturnValue(20000);
+  await player.resume();
+  expect(audio.currentTime).toBe(5);
+  player.pause();
+  now.mockReturnValue(200000);
+  await player.resume();
+  expect(audio.currentTime).toBe(0);
+  player.dispose();
+  now.mockRestore();
+});
+
+it("plays a summary from one of its sentences to the next, and keeps the place in the book", async () => {
+  const { book, player, onNeed } = setup();
+  for (let i = 0; i < 30; i++)
+    book.prepared[`0:${i}`] = { key: "a", duration: 9, rtf: 0.1 };
+  book.position = { chapter: 0, sentence: 7 };
+  await player.start("b", 0, 3, new Set(["0:3", "0:12", "0:20"]));
+  expect(player.state).toMatchObject({ status: "playing", summary: true });
+  await player.next(1, true);
+  expect(player.state.row.id).toBe("0:12");
+  await player.next(-1);
+  expect(player.state.row.id).toBe("0:3");
+  // Less time: the sentence being read is finished, then the next one left.
+  onNeed.mockClear();
+  player.resize(new Set(["0:20"]));
+  expect(onNeed).toHaveBeenCalledWith(
+    "b",
+    expect.objectContaining({ id: "0:20" }),
+  );
+  await player.next(1, true);
+  expect(player.state.row.id).toBe("0:20");
+  await player.next(1, true);
+  expect(player.state.status).toBe("finished");
+  expect(book.position).toEqual({ chapter: 0, sentence: 7 });
+  player.stop();
+  expect(player.state.summary).toBe(false);
+});

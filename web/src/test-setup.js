@@ -20,6 +20,8 @@ HTMLDialogElement.prototype.showModal = function () {
 HTMLDialogElement.prototype.close = function () {
   this.removeAttribute("open");
 };
+// jsdom does not know pointers, and notices can be swiped away.
+Element.prototype.setPointerCapture = () => {};
 HTMLMediaElement.prototype.load = vi.fn();
 class Events {
   addEventListener() {}

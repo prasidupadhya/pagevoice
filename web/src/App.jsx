@@ -4,9 +4,6 @@ import {
   Upload,
   WifiOff,
   Plus,
-  X,
-  Check,
-  AlertCircle,
   FileUp,
   LoaderCircle,
   Pause,
@@ -17,6 +14,7 @@ import es from "./locales/es";
 import { useReader } from "./offline/useReader";
 import { bytes, downloadBlob, errorCode } from "./offline/format";
 import { takeShared } from "./offline/shared";
+import { toast } from "sonner";
 import Shelf from "./ui/Shelf";
 import ShelfSkeleton from "./ui/ShelfSkeleton";
 import Modal from "./ui/Modal";
@@ -24,7 +22,9 @@ import AddBook from "./ui/AddBook";
 import BookDetails from "./ui/BookDetails";
 import { SAMPLES } from "./ui/samples";
 import DisplayMenu from "./ui/DisplayMenu";
-import { FONTS, RATES, TEXT_SIZES, THEMES, WIDTHS } from "./ui/prefs";
+import { ErrorCard, FetchCard, ImportCard, Notices } from "./ui/Notices";
+import { notify, offer, useCard } from "./ui/notify";
+import { FONTS, RATES, SPACINGS, TEXT_SIZES, THEMES, WIDTHS } from "./ui/prefs";
 const Reader = lazy(() => import("./ui/Reader"));
 // Endings and types: some phones know only one of them.
 const ACCEPTED =
@@ -36,6 +36,8 @@ const DEFAULT_PREFS = {
   font: "serif",
   textSize: 20,
   width: "medium",
+  spacing: "normal",
+  summary: "picked",
   rate: 1,
 };
 const validPref = {
@@ -44,6 +46,8 @@ const validPref = {
   font: (v) => FONTS.includes(v),
   textSize: (v) => TEXT_SIZES.includes(v),
   width: (v) => WIDTHS.includes(v),
+  spacing: (v) => v in SPACINGS,
+  summary: (v) => ["picked", "written"].includes(v),
   rate: (v) => RATES.includes(v),
 };
 
@@ -51,12 +55,14 @@ export default function App() {
   const api = useReader();
   const [prefs, setPrefs] = useState(DEFAULT_PREFS),
     [selected, setSelected] = useState(null),
+    // How long the open book had been closed.
+    [away, setAway] = useState(0),
     [focus, setFocus] = useState(false),
     [credits, setCredits] = useState(false),
     [details, setDetails] = useState(null),
     [clear, setClear] = useState(false),
-    [toast, setToast] = useState(null),
-    [undo, setUndo] = useState(null),
+    // The title of a free book that is on its way.
+    [fetching, setFetching] = useState(null),
     // null while the dialog is closed; `text` is null for a file.
     [adding, setAdding] = useState(null),
     [dragging, setDragging] = useState(false),
@@ -67,8 +73,7 @@ export default function App() {
     [backupTask, setBackupTask] = useState(null);
   const picker = useRef(null),
     keep = useRef(true),
-    backupPicker = useRef(null),
-    toastTimer = useRef(null);
+    backupPicker = useRef(null);
   // A counted text holds its singular and its plural: "{n} page|{n} pages".
   const t = (key, params = {}) => {
     const forms = ((prefs.locale === "es" ? es : en)[key] || key).split("|");
@@ -76,11 +81,6 @@ export default function App() {
       (s, [k, v]) => s.replaceAll(`{${k}}`, String(v)),
       forms[params.n === 1 ? 0 : forms.length - 1],
     );
-  };
-  const notify = (message, action = null) => {
-    clearTimeout(toastTimer.current);
-    setToast({ message, action });
-    toastTimer.current = setTimeout(() => setToast(null), action ? 8000 : 5000);
   };
   const setPref = (key, value) => {
     setPrefs((p) => ({ ...p, [key]: value }));
@@ -143,14 +143,16 @@ export default function App() {
       window.removeEventListener("online", status);
       window.removeEventListener("offline", status);
       window.removeEventListener("beforeinstallprompt", install);
-      clearTimeout(toastTimer.current);
     };
   }, []);
   useEffect(() => {
-    if (!undo) return;
-    const timer = setTimeout(() => setUndo(null), 8000);
-    return () => clearTimeout(timer);
-  }, [undo]);
+    if (updateApp)
+      offer(t("update"), {
+        id: "update",
+        duration: Infinity,
+        action: { label: t("reload"), onClick: updateApp },
+      });
+  }, [updateApp, prefs.locale]);
   useEffect(() => {
     if (!book) setFocus(false);
   }, [book]);
@@ -184,8 +186,10 @@ export default function App() {
     showBook(id);
   };
   const showBook = (id) => {
+    const { lastOpened } = api.books.find((b) => b.id === id) || {};
+    setAway(lastOpened ? Date.now() - lastOpened : 0);
     setSelected(id);
-    setToast(null);
+    toast.dismiss("message");
     api.setError(null);
     api.update(id, { lastOpened: Date.now() }).catch(() => {});
   };
@@ -233,7 +237,7 @@ export default function App() {
     } else if (added.length === 1)
       notify(t("added", { title: added[0].title }), {
         label: t("openNow"),
-        run: () => openBook(added[0].id),
+        onClick: () => openBook(added[0].id),
       });
     else if (added.length > 1) notify(t("addedMany", { n: added.length }));
     if (added.some((b) => b.storageFallback)) notify(t("savedForSession"));
@@ -248,9 +252,13 @@ export default function App() {
       const filename = `${title}.epub`,
         own = api.books.find((b) => b.filename === filename);
       if (own) return openBook(own.id);
-      const response = await fetch(`/samples/${file}.epub`).catch(() => {});
-      if (!response?.ok) throw Error("downloadFailed");
-      await addFiles([new File([await response.blob()], filename)]);
+      setFetching(title);
+      const text = await fetch(`/samples/${file}.epub`)
+        .then((response) => response.ok && response.blob())
+        .catch(() => {});
+      setFetching(null);
+      if (!text) throw Error("downloadFailed");
+      await addFiles([new File([text], filename)]);
     });
   const listenTo = (id) => {
     openBook(id);
@@ -295,6 +303,37 @@ export default function App() {
     speaking = ["playing", "starting", "buffering"].includes(
       api.playback.status,
     );
+  useCard(
+    "error",
+    api.error && (
+      <ErrorCard
+        file={api.errorFile}
+        message={knownError ? t(api.error) : t("unexpectedError")}
+        details={!knownError && api.error}
+        onRetry={
+          ["ocrLoadFailed", "processingError"].includes(api.error) &&
+          api.retryUpload
+        }
+        onClose={() => api.setError(null)}
+        t={t}
+      />
+    ),
+    [api.error, api.errorFile, prefs.locale],
+  );
+  useCard(
+    "import",
+    progress ? (
+      <ImportCard
+        progress={progress}
+        text={progressText}
+        onCancel={api.cancelUpload}
+        t={t}
+      />
+    ) : (
+      fetching && <FetchCard title={fetching} t={t} />
+    ),
+    [progress, fetching, prefs.locale],
+  );
   const display = <DisplayMenu prefs={prefs} setPref={setPref} t={t} />;
   const opening = (
     <div className="page-loading" aria-busy="true">
@@ -373,71 +412,6 @@ export default function App() {
         }}
         aria-label={t("importBackup")}
       />
-      {api.error && (
-        <div className="banner error-banner" role="alert">
-          <AlertCircle size={20} aria-hidden="true" />
-          <div className="banner-body">
-            <strong>{t("errorTitle")}</strong>
-            <p>
-              {api.errorFile && (
-                <span className="error-file">{api.errorFile}: </span>
-              )}
-              {knownError ? t(api.error) : t("unexpectedError")}
-            </p>
-            {!knownError && (
-              <details>
-                <summary>{t("details")}</summary>
-                <code>{api.error}</code>
-              </details>
-            )}
-          </div>
-          <div className="button-row">
-            {["ocrLoadFailed", "processingError"].includes(api.error) && (
-              <button className="small" onClick={api.retryUpload}>
-                {t("retry")}
-              </button>
-            )}
-            <button
-              className="icon-button small"
-              aria-label={t("dismiss")}
-              onClick={() => api.setError(null)}
-            >
-              <X size={18} />
-            </button>
-          </div>
-        </div>
-      )}
-      {progress && (
-        <section
-          className="banner import-progress"
-          aria-label={t("importing", { name: progress.name })}
-        >
-          <LoaderCircle className="spin" size={20} aria-hidden="true" />
-          <div className="banner-body">
-            <strong>
-              {t("importing", { name: progress.name })}
-              {progress.queue && (
-                <span className="muted">
-                  {" "}
-                  · {t("importingQueue", progress.queue)}
-                </span>
-              )}
-            </strong>
-            <p aria-live="polite">{progressText}</p>
-            <progress
-              value={progress.current + (progress.fraction || 0)}
-              max={progress.total}
-              aria-label={progressText}
-            />
-            <small className="muted">
-              {progress.large ? t("largeFile") : t("importLocal")}
-            </small>
-          </div>
-          <button className="small" onClick={api.cancelUpload}>
-            {t("cancel")}
-          </button>
-        </section>
-      )}
       <div id="main-content" tabIndex={-1}>
         {api.loading ? (
           <main className="shelf-room">
@@ -455,6 +429,7 @@ export default function App() {
                 setPref={setPref}
                 focus={focus}
                 setFocus={setFocus}
+                away={away}
                 onBack={closeBook}
                 display={display}
                 toast={notify}
@@ -471,7 +446,7 @@ export default function App() {
               t={t}
               locale={prefs.locale}
               rate={prefs.rate}
-              busy={!!progress}
+              busy={!!progress || !!fetching}
               onOpen={openBook}
               onListen={listenTo}
               onDetails={setDetails}
@@ -483,10 +458,6 @@ export default function App() {
             <footer className="library-footer">
               <p>
                 {t("privacy")} {t("storageNote")}{" "}
-                {t("storageUsed", {
-                  used: bytes(storage.usage),
-                  quota: bytes(storage.quota),
-                })}{" "}
                 <button
                   className="text-button"
                   onClick={() =>
@@ -502,7 +473,12 @@ export default function App() {
                   }
                 >
                   {t("requestPersistent")}
-                </button>
+                </button>{" "}
+                {storage.quota > 0 &&
+                  t("storageUsed", {
+                    used: bytes(storage.usage),
+                    quota: bytes(storage.quota),
+                  })}
               </p>
               <div className="button-row">
                 {api.books.length > 0 && (
@@ -593,58 +569,7 @@ export default function App() {
           <p>{t("formats")}</p>
         </div>
       )}
-      {(toast || undo || updateApp) && (
-        <div className="toast-stack" aria-live="polite">
-          {undo && (
-            <div className="toast">
-              <span>{t("removed", { title: undo.title })}</span>
-              <button
-                className="small"
-                onClick={() =>
-                  perform(async () => {
-                    await api.undo(undo.id);
-                    setUndo(null);
-                  })
-                }
-              >
-                {t("undo")}
-              </button>
-            </div>
-          )}
-          {toast && (
-            <div className="toast">
-              <Check size={16} aria-hidden="true" />
-              <span>{toast.message}</span>
-              {toast.action && (
-                <button
-                  className="small primary"
-                  onClick={() => {
-                    toast.action.run();
-                    setToast(null);
-                  }}
-                >
-                  {toast.action.label}
-                </button>
-              )}
-              <button
-                className="icon-button small"
-                aria-label={t("dismiss")}
-                onClick={() => setToast(null)}
-              >
-                <X size={16} />
-              </button>
-            </div>
-          )}
-          {updateApp && (
-            <div className="toast">
-              <span>{t("update")}</span>
-              <button className="small primary" onClick={updateApp}>
-                {t("reload")}
-              </button>
-            </div>
-          )}
-        </div>
-      )}
+      <Notices inReader={!!book} raised={!!heard} t={t} />
       {adding && (
         <AddBook
           t={t}
@@ -708,7 +633,16 @@ export default function App() {
           onRemove={() =>
             perform(async () => {
               await api.remove(details.id);
-              setUndo(details);
+              offer(t("removed", { title: details.title }), {
+                id: details.id,
+                duration: 8000,
+                onAutoClose: () => perform(() => api.purge(details.id)),
+                onDismiss: () => perform(() => api.purge(details.id)),
+                action: {
+                  label: t("undo"),
+                  onClick: () => perform(() => api.undo(details.id)),
+                },
+              });
               setDetails(null);
             })
           }
@@ -733,7 +667,7 @@ export default function App() {
                   api.sync();
                   setSelected(null);
                   setClear(false);
-                  setUndo(null);
+                  toast.dismiss();
                 })
               }
             >
