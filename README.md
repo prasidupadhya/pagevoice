@@ -55,6 +55,9 @@ PageVoice tries to do both in one place, without sending the document anywhere.
 
 - Import EPUB files and PDFs, including scanned PDFs: text recognition runs in the
   browser and is fetched automatically the first time it is needed.
+- See a book the way it was made: its chapters and parts, its pictures and captions, and
+  poems line by line. Licence texts, running titles, page numbers and note marks are not
+  read aloud.
 - Read with contents, bookmarks, search within the book, focus mode, and a choice of
   theme, typeface, text size and line width.
 - Listen with 38 voices that run on your device, in English, Spanish, French, German,
@@ -76,9 +79,10 @@ PageVoice does most of the work on your device:
 - The website has no server that receives your documents, and no accounts. No API key
   or external speech service is involved.
 - The only network requests are fixed files: the voice (fetched the first time you
-  listen) and the text recognition data (the first time you import a scanned PDF). Each file is checked
-  against a pinned hash, and the page's content security policy blocks connections to
-  other servers.
+  listen) and the text recognition data (the first time you import a scanned PDF). Each of
+  these is checked against a pinned hash. A PDF that leaves out its fonts, or has pictures
+  in a rare format, also needs a small file from PageVoice itself. The page's content
+  security policy blocks connections to other servers.
 
 What this does not guarantee:
 
@@ -90,7 +94,7 @@ What this does not guarantee:
 ## How it works
 
 1. **Import.** The browser reads the file in a background worker. It extracts the text,
-   the sections, the language and, for EPUBs, the cover.
+   the sections, the language and the cover.
 2. **Store.** The book is saved in the browser's IndexedDB. Generated audio is saved in
    the origin private file system when the browser supports it.
 3. **Read and search.** The reader shows the text in sections. Search runs against an
@@ -211,8 +215,8 @@ vercel.json               Static hosting configuration for the website
 
 | Format | Notes |
 | --- | --- |
-| EPUB 2 / 3 | Chapters, metadata and cover. DRM-protected or encrypted books are rejected. |
-| PDF with a text layer | Sections from bookmarks and headings. Two-column pages are read one column at a time. Repeated headers, footers, page numbers and sideways margin text are removed and listed as review notes. |
+| EPUB 2 / 3 | Chapters, parts, pictures, poems, metadata and cover. DRM-protected or encrypted books are rejected. |
+| PDF with a text layer | Sections from bookmarks and headings. Two-column pages are read one column at a time, and footnotes after the text. Running titles, page numbers, contents lists and sideways margin text are removed and listed as review notes. |
 | Scanned PDF | Read with Tesseract OCR (English + Spanish), fetched automatically the first time. Multi-column or damaged scans may not be reconstructed well. |
 
 Files up to 100 MB. The language is detected automatically and can be corrected in

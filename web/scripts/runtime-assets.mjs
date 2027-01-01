@@ -30,6 +30,7 @@ const groups = {
     /^phonon_tts(?:\.js|_simd_bg\.wasm)$/,
   ],
 };
+const pdfjs = resolve(root, "node_modules/pdfjs-dist");
 const manifest = {};
 // The folder is generated; files of an earlier version must not be served.
 await rm(resolve(root, "public/runtime"), { recursive: true, force: true });
@@ -68,6 +69,18 @@ manifest.ocr.push({
   size: worker.length,
   sha256: createHash("sha256").update(worker).digest("hex"),
 });
+// The fonts that PDFs may leave out, and the decoders for scanned pictures.
+await mkdir(resolve(root, "public/runtime/pdf"), { recursive: true });
+for (const [folder, pattern] of [
+  ["standard_fonts", /\.(?:pfb|ttf)$/],
+  ["wasm", /^(?:jbig2|openjpeg|qcms_bg)\.wasm$/],
+])
+  for (const file of await readdir(resolve(pdfjs, folder)))
+    if (pattern.test(file))
+      await copyFile(
+        resolve(pdfjs, folder, file),
+        resolve(root, "public/runtime/pdf", file),
+      );
 await mkdir(resolve(root, "src/offline"), { recursive: true });
 await writeFile(
   resolve(root, "src/offline/runtime-assets.json"),
@@ -83,3 +96,11 @@ await copyFile(
   resolve(root, "node_modules/phonon-tts/THIRD_PARTY_LICENSES.md"),
   resolve(notices, "phonon-third-party.txt"),
 );
+for (const [file, name] of [
+  ["standard_fonts/LICENSE_FOXIT", "foxit-fonts.txt"],
+  ["standard_fonts/LICENSE_LIBERATION", "liberation-fonts.txt"],
+  ["wasm/LICENSE_JBIG2", "jbig2.txt"],
+  ["wasm/LICENSE_OPENJPEG", "openjpeg.txt"],
+  ["wasm/LICENSE_QCMS", "qcms.txt"],
+])
+  await copyFile(resolve(pdfjs, file), resolve(notices, name));

@@ -29,16 +29,17 @@ const ABBREVIATIONS =
 const NETWORK =
   /(?:https?:\/\/|www\.)[^\s<>]+|[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}|\b[\w-]+\.(?:com|org|net|edu|gov|es|fr|de|it|pt|br|io)(?:\/[^\s<>]*)?/gi;
 
-/** Sentence splitting, ported from pagevoice/text.py. */
+/** Sentence splitting, ported from pagevoice/text.py. A line break is kept, also
+ * at the end of a sentence: it sets the lines of a poem. */
 export function splitSentences(input, language = "en") {
   const text = String(input || "")
-    .replace(/\s+/gu, " ")
+    .replace(/\s+/gu, (space) => (space.includes("\n") ? "\n" : " "))
     .trim();
   if (!text) return [];
   if (!SHORTENED[language])
     return Array.from(
       new Intl.Segmenter(language, { granularity: "sentence" }).segment(text),
-      ({ segment }) => segment.trim(),
+      ({ segment }) => segment.trimStart().replace(/ +$/u, ""),
     );
   const protectedPositions = new Set();
   for (const pattern of [ABBREVIATIONS, NETWORK]) {
@@ -133,7 +134,7 @@ export function splitSentences(input, language = "en") {
     if (/[”“»«"'’]$/u.test(punctuation) && /^\s\p{Ll}/u.test(text.slice(end)))
       continue;
     const value = text.slice(start, end).trim();
-    if (value) result.push(value);
+    if (value) result.push(text[end] === "\n" ? `${value}\n` : value);
     start = end;
   }
   if (text.slice(start).trim()) result.push(text.slice(start).trim());

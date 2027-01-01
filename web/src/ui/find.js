@@ -5,6 +5,7 @@ export const fold = (s) =>
   s
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/gu, "")
+    .replace(/\s/gu, " ")
     .toLocaleLowerCase();
 
 export function foldWithMap(text) {

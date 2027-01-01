@@ -71,9 +71,9 @@ describe("English and Spanish sentence boundaries", () => {
     },
   );
 
-  it("normalizes whitespace and returns no empty sentence", () => {
+  it("normalizes whitespace, keeps line breaks and returns no empty sentence", () => {
     expect(splitSentences("  First.\n\nSecond!  ", "en")).toEqual([
-      "First.",
+      "First.\n",
       "Second!",
     ]);
     expect(splitSentences("  \n ", "es")).toEqual([]);

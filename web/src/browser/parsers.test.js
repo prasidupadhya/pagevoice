@@ -83,7 +83,7 @@ function fileFrom(buffer, name) {
   };
 }
 
-function fakePdfLoader(pages = [], outline = []) {
+function fakePdfLoader(pages = [], outline = [], info = undefined) {
   const pdf = {
     numPages: pages.length,
     getPage: vi.fn(async (pageNumber) => ({
@@ -92,13 +92,13 @@ function fakePdfLoader(pages = [], outline = []) {
     getOutline: async () =>
       outline.map((item) => ({
         title: item.title,
-        dest: [item.page],
+        dest: [item.page, { name: "XYZ" }, 0, item.top],
         items: [],
       })),
     getPageIndex: async (reference) => reference - 1,
     getDestination: async (destination) => destination,
     getMetadata: async () => ({
-      info: { Title: "A Short Reader", Author: "PageVoice Test" },
+      info: info || { Title: "A Short Reader", Author: "PageVoice Test" },
     }),
   };
   const task = {
@@ -109,6 +109,16 @@ function fakePdfLoader(pages = [], outline = []) {
   loader.task = task;
   return loader;
 }
+
+const readPages = (pages, outline, info) =>
+  parseBookFile(
+    fileFrom(new TextEncoder().encode("%PDF-1.7"), "a.pdf"),
+    "en",
+    () => {},
+    { pdfLoader: fakePdfLoader(pages, outline, info) },
+  );
+
+const readPage = (page) => readPages([page]);
 
 function textItem(str, x, y, size = 12) {
   return { str, transform: [1, 0, 0, size, x, y], height: size, hasEOL: true };
@@ -151,7 +161,7 @@ describe("browser EPUB parser", () => {
     });
     expect(book.chapters.map((chapter) => chapter.title)).toEqual([
       "About the Author",
-      "Chapter One",
+      "Chapter One. The Lantern",
     ]);
     expect(book.chapters[0].role).toBe("front_matter");
     expect(book.chapters[1].evidence).toBe("navigation");
@@ -417,13 +427,6 @@ describe("native text PDF structure extraction", () => {
     ).rejects.toMatchObject({ code: "ocrRequired" });
   });
 
-  const readPages = (...pages) =>
-    parseBookFile(
-      fileFrom(new TextEncoder().encode("%PDF-1.4"), "a.pdf"),
-      "en",
-      () => {},
-      { pdfLoader: fakePdfLoader(pages) },
-    );
   const run = (str, x, y, width, height = 10) => ({
     str,
     transform: [height, 0, 0, height, x, y],
@@ -446,7 +449,7 @@ describe("native text PDF structure extraction", () => {
       "in the same",
       "way.",
     ];
-    const book = await readPages([
+    const book = await readPage([
       run("A title set across the whole page.", 72, 740, 460),
       ...left.flatMap((text, i) => [
         run(text, 72, 700 - i * 12, 220),
@@ -461,7 +464,7 @@ describe("native text PDF structure extraction", () => {
   });
 
   it("starts sections at numbered headings and names text without one", async () => {
-    const book = await readPages([
+    const book = await readPage([
       run("The paper was short.", 72, 720, 200),
       run("1. Introduction", 72, 700, 90, 12),
       run("It has a point.", 72, 680, 200),
@@ -475,7 +478,7 @@ describe("native text PDF structure extraction", () => {
   });
 
   it("does not take the page numbers of a contents list for a column", async () => {
-    const book = await readPages(
+    const book = await readPage(
       Array.from({ length: 6 }, (_, i) => [
         run(`Part ${i + 1} of it`, 72, 700 - i * 12, 220),
         run(`${i + 10}.`, 520, 700 - i * 12, 12),
@@ -485,7 +488,7 @@ describe("native text PDF structure extraction", () => {
   });
 
   it("joins a line's pieces by their spacing and keeps raised text in place", async () => {
-    const book = await readPages([
+    const book = await readPage([
       run("The", 72, 700, 20),
       run("W", 96, 700, 11),
       run("orld was open", 107, 700, 80),
@@ -495,8 +498,97 @@ describe("native text PDF structure extraction", () => {
     expect(book.chapters[0].sentences).toEqual(["The World was open1 then."]);
   });
 
-  it("lists sideways margin text for review instead of reading it", async () => {
+  it("takes running titles and page numbers off every page", async () => {
+    const page = (word, i) => [
+      i % 2
+        ? textItem(`The Lantern ${i + 3}`, 200, 770)
+        : textItem(`${i + 3} Chapter One`, 72, 770),
+      ...["She had the", "and saw the", "with the", "of the"].map((line, n) =>
+        textItem(`${line} ${word}${n === 3 ? "." : ""}`, 72, 700 - n * 15),
+      ),
+      textItem("Free books at example.com", 72, 60),
+    ];
+    const book = await readPages(
+      ["key", "door", "lamp", "cup", "hat", "box"].map(page),
+    );
+    expect(book.chapters).toHaveLength(1);
+    expect(book.chapters[0].sentences[0]).toBe(
+      "She had the key and saw the key with the key of the key.",
+    );
+    expect(book.chapters[0].sentences).toHaveLength(6);
+    expect(book.warnings.map((w) => w.text)).toEqual([
+      "3 Chapter One",
+      "Free books at example.com",
+      "The Lantern 4",
+    ]);
+  });
+
+  it("starts a section at its heading, not at the top of the page", async () => {
+    const book = await readPages(
+      [
+        [
+          textItem("She had the key.", 72, 700),
+          textItem("Chapter 2", 72, 600),
+          textItem("THE DOOR", 72, 580),
+          textItem("He was there.", 72, 540),
+          textItem("2.1 The hinge", 72, 500),
+          textItem("It was old.", 72, 480),
+        ],
+      ],
+      [
+        { title: "Chapter 1", page: 1, top: 720 },
+        { title: "Chapter 2", page: 1, top: 610 },
+        { title: "The hinge", page: 1, top: 510 },
+      ],
+    );
+    expect(book.chapters.map((c) => [c.title, c.sentences])).toEqual([
+      ["Chapter 1", ["She had the key."]],
+      ["Chapter 2. THE DOOR", ["He was there."]],
+      ["The hinge", ["It was old."]],
+    ]);
+  });
+
+  it("joins a large initial and the words broken between lines", async () => {
     const book = await readPages([
+      [
+        textItem("I", 72, 670, 40),
+        textItem("n the villages she had", 95, 690),
+        textItem("a well-known key and the vil-", 95, 675),
+        textItem("lages had a well-", 72, 660),
+        textItem("known door.", 72, 645),
+        textItem("It was known to work well.", 72, 630),
+      ],
+    ]);
+    expect(book.chapters[0].sentences).toEqual([
+      "In the villages she had a well-known key and the villages had a well-known door.",
+      "It was known to work well.",
+    ]);
+  });
+
+  it("reads footnotes after the text and takes the title from the first page", async () => {
+    const book = await readPages(
+      [
+        [
+          textItem("The Lantern", 72, 700, 24),
+          textItem("She had the key and", 72, 660),
+          textItem("she was in the", 72, 645),
+          textItem("1 It was made of brass.", 72, 60, 8),
+        ],
+        [textItem("house with it.", 72, 700), textItem("He was not.", 72, 685)],
+      ],
+      [],
+      { Title: "Microsoft Word - draft2.docx" },
+    );
+    expect(book.title).toBe("The Lantern");
+    expect(book.chapters[0].sentences).toEqual([
+      "She had the key and she was in the house with it.",
+      "He was not.",
+      "1 It was made of brass.",
+    ]);
+  });
+
+  it("lists sideways margin text for review instead of reading it", async () => {
+    const book = await readPage([
       run("The first line was", 72, 700, 220),
       {
         ...run("arXiv stamp", 20, 694, 90),

@@ -1,197 +1,4 @@
-const FRONT = new Set([
-  "preface",
-  "foreword",
-  "introduction",
-  "prologue",
-  "acknowledgments",
-  "acknowledgements",
-  "dedication",
-  "copyright",
-  "contents",
-  "epigraph",
-  "about the author",
-  "author biography",
-  "author's life",
-  "life of the author",
-  "biography of the author",
-  "table of contents",
-  "biography",
-  "prefacio",
-  "prólogo",
-  "prologo",
-  "introducción",
-  "introduccion",
-  "agradecimientos",
-  "dedicatoria",
-  "derechos de autor",
-  "créditos",
-  "creditos",
-  "índice",
-  "epígrafe",
-  "epigrafe",
-  "sobre el autor",
-  "sobre la autora",
-  "vida del autor",
-  "vida de la autora",
-  "biografía del autor",
-  "biografía",
-  "biografia",
-  "préface",
-  "avant-propos",
-  "prologue",
-  "remerciements",
-  "dédicace",
-  "table des matières",
-  "sommaire",
-  "à propos de l'auteur",
-  "vorwort",
-  "einleitung",
-  "einführung",
-  "prolog",
-  "danksagung",
-  "widmung",
-  "inhalt",
-  "inhaltsverzeichnis",
-  "impressum",
-  "über den autor",
-  "über die autorin",
-  "prefazione",
-  "premessa",
-  "introduzione",
-  "prologo",
-  "ringraziamenti",
-  "dedica",
-  "indice",
-  "sommario",
-  "sull'autore",
-  "prefácio",
-  "introdução",
-  "agradecimentos",
-  "dedicatória",
-  "sumário",
-  "sobre o autor",
-  "sobre a autora",
-  "предисловие",
-  "введение",
-  "пролог",
-  "от автора",
-  "об авторе",
-  "благодарности",
-  "посвящение",
-  "содержание",
-  "оглавление",
-  "विषय-सूची",
-  "लेखक के बारे में",
-  "भूमिका",
-  "प्रस्तावना",
-  "प्राक्कथन",
-  "दुई शब्द",
-  "लेखकको भनाइ",
-  "आभार",
-  "समर्पण",
-  "विषयसूची",
-  "विषय सूची",
-]);
-const BACK = new Set([
-  "index",
-  "references",
-  "endnotes",
-  "bibliography",
-  "appendix",
-  "appendices",
-  "epilogue",
-  "notes",
-  "glossary",
-  "bibliografía",
-  "bibliografia",
-  "apéndice",
-  "apendice",
-  "epílogo",
-  "epilogo",
-  "notas",
-  "referencias",
-  "glosario",
-  "bibliographie",
-  "annexe",
-  "annexes",
-  "épilogue",
-  "postface",
-  "glossaire",
-  "anhang",
-  "anmerkungen",
-  "literaturverzeichnis",
-  "nachwort",
-  "epilog",
-  "glossar",
-  "note",
-  "appendice",
-  "postfazione",
-  "riferimenti",
-  "glossario",
-  "notas",
-  "apêndice",
-  "posfácio",
-  "referências",
-  "glossário",
-  "эпилог",
-  "послесловие",
-  "примечания",
-  "приложение",
-  "библиография",
-  "список литературы",
-  "глоссарий",
-  "указатель",
-  "संदर्भ",
-  "शब्दावली",
-  "परिशिष्ट",
-  "उपसंहार",
-  "सन्दर्भ",
-  "सन्दर्भसूची",
-  "शब्दार्थ",
-  "अनुक्रमणिका",
-]);
-// Folded words, so without accents. German also writes "Erstes Kapitel", and
-// so do Russian, Hindi and Nepali. \b knows only the Latin letters.
-const CHAPTER = "chapter|capitulo|chapitre|kapitel|capitolo|глава|अध्याय|परिच्छेद";
-const PART = "part|parte|partie|teil|часть|भाग|खंड|खण्ड";
-const END = "(?![\\p{L}\\p{M}\\p{N}])";
-
-function fold(value) {
-  return String(value || "")
-    .toLocaleLowerCase()
-    .replace(/ñ/g, "\uE000")
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/\uE000/g, "ñ")
-    .replace(/[’']/g, "")
-    .replace(/\s+/g, " ")
-    .trim()
-    .replace(/[.:;!?]+$/g, "");
-}
-
-function titleKind(title) {
-  const value = fold(title);
-  const startsWithKeyword = (keywords) =>
-    [...keywords].some((entry) => {
-      const keyword = fold(entry);
-      return (
-        value === keyword ||
-        [" ", ":", "—", "–", "-"].some((separator) =>
-          value.startsWith(keyword + separator),
-        )
-      );
-    });
-  if (startsWithKeyword(FRONT)) return "front_matter";
-  if (startsWithKeyword(BACK)) return "back_matter";
-  if (
-    new RegExp(
-      `^(?:${CHAPTER}|${PART})\\s+\\S|^\\S+ (?:kapitel|teil|глава|часть|अध्याय|परिच्छेद|भाग|खंड|खण्ड)${END}`,
-      "u",
-    ).test(value)
-  )
-    return "chapter";
-  return "";
-}
+import { CHAPTER, END, PART, fold, isBookTitle, titleKind } from "./titles";
 
 /** Honest, source-labelled structure classification; weak sections stay unknown. */
 export function analyzeSections(book) {
@@ -202,6 +9,23 @@ export function analyzeSections(book) {
       `^(?:${CHAPTER}) (?:1|i|one|uno|primero|premier|un|eins|primo|um|primeiro|первая|१|एक)${END}|^(?:erstes kapitel|первая глава|(?:पहला|पहिलो) (?:अध्याय|परिच्छेद))`,
       "u",
     ).test(fold(chapter.title)),
+  );
+  const wordsIn = (chapter) =>
+    (chapter.sentences || []).reduce(
+      (count, sentence) =>
+        count + String(sentence).trim().split(/\s+/u).filter(Boolean).length,
+      0,
+    );
+  // A paper is read from its first page, where its summary is.
+  const isPaper =
+    book.format === "pdf" &&
+    firstExplicitChapter < 0 &&
+    chapters.reduce((count, chapter) => count + wordsIn(chapter), 0) < 30000;
+  // Whatever comes before a preface is not the story yet either.
+  const lastPreface = chapters.findLastIndex(
+    (chapter, index) =>
+      index < firstExplicitChapter &&
+      (chapter.role || titleKind(chapter.title)) === "front_matter",
   );
   const sections = chapters.map((chapter, index) => {
     const title = String(chapter.title || "");
@@ -215,11 +39,22 @@ export function analyzeSections(book) {
     ].includes(role)
       ? role
       : "";
-    const keywordKind = titleKind(title);
+    const keywordKind =
+      isPaper && /^introdu/u.test(fold(title)) ? "" : titleKind(title);
     let kind = "unclassified";
     let confidence = "low";
     let source = chapter.source || "document";
     let reason = "unknown_boundary";
+
+    const sentences = chapter.sentences || [],
+      words = wordsIn(chapter);
+    // A title page, a dedication or a list, however the contents list names it.
+    const opening =
+      index < lastPreface ||
+      (words < 300 &&
+        ((index < firstExplicitChapter &&
+          !/\s\S*\d|\s[ivx]+$/u.test(fold(title))) ||
+          isBookTitle(title, book.title)));
 
     if (chapter.reviewedKind) {
       kind = chapter.reviewedKind;
@@ -232,7 +67,7 @@ export function analyzeSections(book) {
       source = "document role";
       reason = "document_role";
     } else if (["navigation", "outline", "bookmark"].includes(evidence)) {
-      kind = keywordKind || "chapter";
+      kind = keywordKind || (opening ? "front_matter" : "chapter");
       confidence = "high";
       source = evidence;
       reason = keywordKind ? "navigation_with_title" : "navigation_boundary";
@@ -258,12 +93,6 @@ export function analyzeSections(book) {
       reason = "before_first_chapter";
     }
 
-    const sentences = chapter.sentences || [];
-    const words = sentences.reduce(
-      (count, sentence) =>
-        count + String(sentence).trim().split(/\s+/u).filter(Boolean).length,
-      0,
-    );
     const flags = [];
     if (
       new Set(normalizedTitles).has(normalizedTitles[index]) &&
@@ -308,9 +137,9 @@ export function analyzeSections(book) {
     (section) => !["front_matter", "back_matter"].includes(section.kind),
   );
   const startChapter =
-    chapterStart >= 0
+    chapterStart >= 0 && !isPaper
       ? chapterStart
-      : unknownStart >= 0
+      : unknownStart >= 0 && !isPaper
         ? unknownStart
         : Math.max(0, narrativeStart);
   return {

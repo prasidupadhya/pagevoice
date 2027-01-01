@@ -201,6 +201,9 @@ export default {
   sentenceChanged:
     "The sentence or its voice changed during preparation. Regenerate the current version.",
   skipToContent: "Skip to content",
+  rereadNote:
+    "PageVoice now finds chapters, pictures and poems better. Update this book to see them. Your place, bookmarks and voices stay; sentences you edited go back to the original.",
+  reread: "Update book",
   added: 'Added "{title}".',
   openNow: "Open",
   addedMany: "Added {n} documents.",

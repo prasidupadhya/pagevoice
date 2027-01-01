@@ -14,8 +14,8 @@ import { encodeWav } from "./audio";
 import { AudioPlayer } from "./player";
 import { detectCharacters } from "./knowledge";
 import { analyzeSections } from "../browser/analysis";
-import { shiftParagraphs } from "../browser/paragraphs";
-import { downloadBlob, errorCode, fileName } from "./format";
+import { placeFinder, replaceSentence } from "../browser/paragraphs";
+import { downloadBlob, errorCode, fileName, progressOf } from "./format";
 import { loadZip } from "./backup";
 import { SAMPLES, voicesFor } from "./voices";
 
@@ -143,7 +143,7 @@ export function useReader() {
     return () => window.removeEventListener("beforeunload", warn);
   }, [books]);
   // Reads one file in a worker. Rejects with the reader's error code.
-  function parse(file, ocr) {
+  function parse(file, ocr, language = "auto") {
     return new Promise((resolve, reject) => {
       const worker = new Worker(
         new URL("../browser/reader.worker.js", import.meta.url),
@@ -168,7 +168,7 @@ export function useReader() {
         worker.terminate();
         reject(Error("processingError"));
       };
-      worker.postMessage({ file, language: "auto", options: { ocr } });
+      worker.postMessage({ file, language, options: { ocr } });
     });
   }
   async function upload(files, keep) {
@@ -261,6 +261,65 @@ export function useReader() {
       setErrorFile(failed.map((f) => f.file.name).join(", "));
     }
     return added;
+  }
+  /** Reads a book's own file again, the way this version does. The place, the
+   * bookmarks and the voices stay; sentences and sections that were edited go
+   * back to the book's own. */
+  async function reread(id) {
+    const { assets, queue, store } = refs.current,
+      book = store.get(id);
+    queue.stop(id);
+    stopPlayback();
+    refs.current.cancelParse = () => {
+      refs.current.parser?.terminate();
+      refs.current.rejectParse?.(Error("cancelled"));
+    };
+    setProgress({ stage: "reading", current: 0, total: 1, name: book.title });
+    try {
+      const {
+          cover,
+          languageDetection: _,
+          ...parsed
+        } = await parse(
+          new File([book.sourceFile], book.filename || `book.${book.format}`),
+          (await assets.status("ocr")).ready,
+          book.language,
+        ),
+        find = placeFinder(book.chapters, parsed.chapters),
+        moved = (key) => {
+          const [chapter, sentence] = key.split(":").map(Number),
+            place = find({ chapter, sentence });
+          return `${place.chapter}:${place.sentence}`;
+        };
+      const characters = detectCharacters(parsed),
+        manualSpeakers = Object.fromEntries(
+          Object.entries(book.manualSpeakers || {}).map(([key, name]) => [
+            moved(key),
+            name,
+          ]),
+        );
+      Object.assign(characters.speakers, manualSpeakers);
+      await store.deleteAudios(Object.values(book.prepared).map((a) => a.key));
+      await update(id, {
+        ...parsed,
+        author: parsed.author || book.author,
+        coverBlob: cover || book.coverBlob,
+        characters,
+        manualSpeakers,
+        prepared: {},
+        bookmarks: [...new Set((book.bookmarks || []).map(moved))],
+        position: progressOf(book)
+          ? find(book.position)
+          : { chapter: parsed.startChapter, sentence: 0 },
+      });
+      store.revokeCover(id);
+    } catch (e) {
+      if (e.message !== "cancelled") throw e;
+    } finally {
+      setProgress(null);
+      refs.current.parser = null;
+      refs.current.cancelParse = null;
+    }
   }
   async function load(id) {
     await refs.current.store.load(id);
@@ -500,23 +559,14 @@ export function useReader() {
     refs.current.queue.pause();
     stopPlayback();
     const book = refs.current.store.get(id),
-      lines = text
-        .split(/\n+/u)
+      // Each line becomes a sentence, except in a poem.
+      verse = book.chapters[chapter].sentences[sentence].trim().includes("\n"),
+      lines = (verse ? [text] : text.split(/\n+/u))
         .map((t) => t.trim())
         .filter(Boolean);
     if (!lines.length) throw Error("noReadableText");
     const chapters = book.chapters.map((c, i) =>
-      i === chapter
-        ? {
-            ...c,
-            sentences: [
-              ...c.sentences.slice(0, sentence),
-              ...lines,
-              ...c.sentences.slice(sentence + 1),
-            ],
-            paragraphs: shiftParagraphs(c.paragraphs, sentence, lines.length),
-          }
-        : c,
+      i === chapter ? replaceSentence(c, sentence, lines) : c,
     );
     const prepared = { ...book.prepared };
     for (const [key, a] of Object.entries(prepared)) {
@@ -607,6 +657,7 @@ export function useReader() {
     retryUpload: () =>
       lastFile.current && upload(lastFile.current.files, lastFile.current.keep),
     load,
+    reread,
     update,
     settings,
     changeLanguage,

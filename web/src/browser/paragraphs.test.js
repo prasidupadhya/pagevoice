@@ -1,5 +1,10 @@
 import { expect, it } from "vitest";
-import { paragraphsOf, shiftParagraphs } from "./paragraphs";
+import {
+  paragraphsOf,
+  picturesOf,
+  placeFinder,
+  replaceSentence,
+} from "./paragraphs";
 
 const sentences = (n) => Array.from({ length: n }, (_, i) => `${i}.`);
 
@@ -22,7 +27,51 @@ it("sets text without known paragraphs in even blocks", () => {
   ]);
 });
 
-it("keeps paragraphs in place when a sentence is split", () => {
-  expect(shiftParagraphs([0, 2, 5], 2, 3)).toEqual([0, 2, 7]);
-  expect(shiftParagraphs(undefined, 2, 3)).toBeUndefined();
+it("keeps paragraphs and pictures in place when a sentence is split", () => {
+  const section = {
+    sentences: sentences(6),
+    paragraphs: [0, 2, 5],
+    images: [
+      { path: "a.png", before: 2 },
+      { path: "b.png", before: 6 },
+    ],
+  };
+  const split = replaceSentence(section, 2, ["a", "b", "c"]);
+  expect(split.sentences).toEqual([
+    "0.",
+    "1.",
+    "a",
+    "b",
+    "c",
+    "3.",
+    "4.",
+    "5.",
+  ]);
+  expect(split.paragraphs).toEqual([0, 2, 7]);
+  expect(split.images.map((image) => image.before)).toEqual([2, 8]);
+  const places = picturesOf(split, paragraphsOf(split));
+  expect([...places.keys()]).toEqual([1, 3]);
+  expect(
+    replaceSentence({ sentences: ["a"] }, 0, ["b"]).paragraphs,
+  ).toBeUndefined();
+});
+
+it("finds a place again when the book is read in anew", () => {
+  const before = [
+      { sentences: ["Licence.", "CHAPTER I"] },
+      { sentences: ["IT WAS late.", "Yes.", "She left."] },
+      { sentences: ["He came.", "Yes.", "The caption.", "The end."] },
+    ],
+    after = [
+      { sentences: ["It was late.", "Yes.", "She left."] },
+      { sentences: ["He came.", "Yes.", "The end."] },
+    ],
+    find = placeFinder(before, after),
+    at = (chapter, sentence) => Object.values(find({ chapter, sentence }));
+  expect(at(1, 0)).toEqual([0, 0]);
+  expect(at(1, 1)).toEqual([0, 1]);
+  expect(at(2, 1)).toEqual([1, 1]);
+  // Gone: the next sentence that is still there.
+  expect(at(0, 1)).toEqual([0, 0]);
+  expect(at(2, 2)).toEqual([1, 2]);
 });
