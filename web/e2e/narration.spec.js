@@ -30,7 +30,6 @@ test("narration runs in the browser: the voice is fetched once, nothing is uploa
   const [book] = await books(page);
   const sentences = book.chapters.flatMap((c) => c.sentences);
   expect(book.settings).toMatchObject({ engine: "local", voice: "hadley" });
-  await page.getByRole("button", { name: `Open book · ${book.title}` }).click();
   await sentenceTool(page, "Listen from here");
   await expect(page.locator(".sentence.speaking")).toHaveCount(1, {
     timeout: 180000,
@@ -93,7 +92,6 @@ test("the voice tab offers only voices in the book's language", async ({
   await upload(page, fixture("sample-es.epub"));
   const [book] = await books(page);
   expect(book.settings.voice).toBe("elena");
-  await page.getByRole("button", { name: `Open book · ${book.title}` }).click();
   await page.getByRole("tab", { name: "Voice & cast", exact: true }).click();
   const voices = page.locator(".voices li");
   await expect(voices).toHaveCount(4);
@@ -115,7 +113,6 @@ test("a Spanish book is narrated by Elena, its default voice", async ({
   await upload(page, fixture("sample-es.epub"));
   const [book] = await books(page);
   const sentences = book.chapters.flatMap((c) => c.sentences);
-  await page.getByRole("button", { name: `Open book · ${book.title}` }).click();
   await sentenceTool(page, "Listen from here");
   await waitPrepared(page, sentences.length);
   const records = await stats(page);

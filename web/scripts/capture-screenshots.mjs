@@ -44,7 +44,6 @@ const capture = (name, scale, quality) =>
 
 await page.goto(`${base}/app/`);
 await page.getByLabel("Choose a file", { exact: true }).setInputFiles(book);
-await page.getByRole("button", { name: "Open", exact: true }).click();
 await page.locator(".sentence").nth(4).click();
 await page
   .getByRole("button", { name: "Listen from here · 5", exact: true })

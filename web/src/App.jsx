@@ -2,7 +2,6 @@ import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import {
   Download,
   Upload,
-  Trash2,
   WifiOff,
   Plus,
   X,
@@ -17,12 +16,19 @@ import en from "./locales/en";
 import es from "./locales/es";
 import { useReader } from "./offline/useReader";
 import { bytes, downloadBlob, errorCode } from "./offline/format";
+import { takeShared } from "./offline/shared";
 import Shelf from "./ui/Shelf";
 import ShelfSkeleton from "./ui/ShelfSkeleton";
 import Modal from "./ui/Modal";
+import AddBook from "./ui/AddBook";
+import BookDetails from "./ui/BookDetails";
+import { SAMPLES } from "./ui/samples";
 import DisplayMenu from "./ui/DisplayMenu";
 import { FONTS, RATES, TEXT_SIZES, THEMES, WIDTHS } from "./ui/prefs";
 const Reader = lazy(() => import("./ui/Reader"));
+// Endings and types: some phones know only one of them.
+const ACCEPTED =
+  ".pdf,.epub,.docx,.txt,.md,.markdown,.html,.htm,application/pdf,application/epub+zip,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/markdown,text/html";
 const THEME_COLORS = { dark: "#141518", light: "#fdfdfb", sepia: "#f5ecdb" };
 const DEFAULT_PREFS = {
   theme: null,
@@ -47,13 +53,12 @@ export default function App() {
     [selected, setSelected] = useState(null),
     [focus, setFocus] = useState(false),
     [credits, setCredits] = useState(false),
-    [deleteBook, setDeleteBook] = useState(null),
-    [typed, setTyped] = useState(""),
+    [details, setDetails] = useState(null),
     [clear, setClear] = useState(false),
     [toast, setToast] = useState(null),
     [undo, setUndo] = useState(null),
-    [keep, setKeep] = useState(true),
-    [uploadOpen, setUploadOpen] = useState(false),
+    // null while the dialog is closed; `text` is null for a file.
+    [adding, setAdding] = useState(null),
     [dragging, setDragging] = useState(false),
     [storage, setStorage] = useState({ usage: 0, quota: 0 }),
     [online, setOnline] = useState(navigator.onLine),
@@ -61,6 +66,7 @@ export default function App() {
     [updateApp, setUpdateApp] = useState(null),
     [backupTask, setBackupTask] = useState(null);
   const picker = useRef(null),
+    keep = useRef(true),
     backupPicker = useRef(null),
     toastTimer = useRef(null);
   // A counted text holds its singular and its plural: "{n} page|{n} pages".
@@ -193,6 +199,16 @@ export default function App() {
     }
   };
   const followAddress = () => {
+    const sample = SAMPLES.find(
+      ({ file }) => location.hash === `#sample=${file}`,
+    );
+    if (sample || location.hash === "#shared") {
+      const shared = !sample;
+      history.replaceState(null, "", location.pathname);
+      if (shared) perform(async () => addFiles(await takeShared()));
+      else openSample(sample);
+      return;
+    }
     const id = location.hash.match(/^#book=(.+)$/u)?.[1];
     if (id && id !== selected && api.books.some((b) => b.id === id))
       showBook(id);
@@ -208,31 +224,59 @@ export default function App() {
   useEffect(() => {
     document.title = `${book?.title || t("library")} · PageVoice`;
   }, [book?.title, prefs.locale]);
-  const addFiles = async (files) => {
-    setUploadOpen(false);
+  const addFiles = async (files, keep = true) => {
+    setAdding(null);
     const added = await api.upload(Array.from(files), keep);
-    setKeep(true);
-    if (added.some((b) => b.storageFallback))
-      notify(t("savedForSession"), {
-        label: t("openNow"),
-        run: () => openBook(added[0].id),
-      });
+    // A new book opens by itself, unless another one is being read.
+    if (added.length === 1 && !location.hash) openBook(added[0].id);
     else if (added.length === 1)
       notify(t("added", { title: added[0].title }), {
         label: t("openNow"),
         run: () => openBook(added[0].id),
       });
     else if (added.length > 1) notify(t("addedMany", { n: added.length }));
+    if (added.some((b) => b.storageFallback)) notify(t("savedForSession"));
   };
-  const askDelete = (b) => {
-    setDeleteBook(b);
-    setTyped("");
+  const chooseFile = (kept) => {
+    keep.current = kept;
+    picker.current.click();
   };
-  const deleteBytes = deleteBook
-    ? (deleteBook.sourceSize || 0) +
-      (deleteBook.coverBlob?.size || 0) +
-      Object.values(deleteBook.prepared).reduce((n, a) => n + a.bytes, 0)
-    : 0;
+  const openSample = ({ file, title }) =>
+    perform(async () => {
+      const filename = `${title}.epub`,
+        own = api.books.find((b) => b.filename === filename);
+      if (own) return openBook(own.id);
+      const response = await fetch(`/samples/${file}.epub`).catch(() => {});
+      if (!response?.ok) throw Error("downloadFailed");
+      await addFiles([new File([await response.blob()], filename)]);
+    });
+  const listenTo = (id) => {
+    openBook(id);
+    perform(async () => {
+      await api.load(id);
+      const { chapter, sentence } = api.refs.current.store.get(id).position;
+      await api.listen(id, chapter, sentence);
+    });
+  };
+  // Books opened with PageVoice from a folder, or shared with it on a phone.
+  useEffect(() => {
+    if (api.loading) return;
+    window.launchQueue?.setConsumer(async ({ files }) => {
+      if (files.length)
+        addFiles(await Promise.all(files.map((file) => file.getFile())));
+    });
+  }, [api.loading]);
+  // A file or a text pasted on the library page.
+  useEffect(() => {
+    const paste = ({ target, clipboardData }) => {
+      if (selected || target.closest?.("input, textarea, dialog")) return;
+      const text = clipboardData.getData("text/plain");
+      if (clipboardData.files.length) addFiles(clipboardData.files);
+      else if (text.trim()) setAdding({ text });
+    };
+    window.addEventListener("paste", paste);
+    return () => window.removeEventListener("paste", paste);
+  });
   const progress = api.progress;
   const progressText = !progress
     ? ""
@@ -299,11 +343,12 @@ export default function App() {
         className="sr-only"
         ref={picker}
         type="file"
-        accept=".pdf,.epub,application/pdf,application/epub+zip"
+        accept={ACCEPTED}
         multiple
         tabIndex={-1}
         onChange={(e) => {
-          addFiles(e.target.files);
+          addFiles(e.target.files, keep.current);
+          keep.current = true;
           e.target.value = "";
         }}
         aria-label={t("choose")}
@@ -423,14 +468,15 @@ export default function App() {
               store={api.refs.current.store}
               t={t}
               locale={prefs.locale}
+              rate={prefs.rate}
               busy={!!progress}
               onOpen={openBook}
-              onDelete={askDelete}
-              onAdd={() => setUploadOpen(true)}
-              onChoose={(keep) => {
-                setKeep(keep);
-                picker.current.click();
-              }}
+              onListen={listenTo}
+              onDetails={setDetails}
+              onAdd={() => setAdding({ text: null })}
+              onPaste={() => setAdding({ text: "" })}
+              onChoose={chooseFile}
+              onSample={openSample}
             />
             <footer className="library-footer">
               <p>
@@ -549,12 +595,12 @@ export default function App() {
         <div className="toast-stack" aria-live="polite">
           {undo && (
             <div className="toast">
-              <span>{t("removed")}</span>
+              <span>{t("removed", { title: undo.title })}</span>
               <button
                 className="small"
                 onClick={() =>
                   perform(async () => {
-                    await api.undo(undo);
+                    await api.undo(undo.id);
                     setUndo(null);
                   })
                 }
@@ -597,34 +643,15 @@ export default function App() {
           )}
         </div>
       )}
-      {uploadOpen && (
-        <Modal
-          title={t("add")}
-          onClose={() => setUploadOpen(false)}
-          closeLabel={t("close")}
-        >
-          <button className="drop-well" onClick={() => picker.current.click()}>
-            <FileUp size={32} aria-hidden="true" />
-            <strong>{t("choose")}</strong>
-            <span>{t("dropHint")}</span>
-            <small>{t("formats")}</small>
-          </button>
-          <label className="keep-choice">
-            <input
-              type="checkbox"
-              checked={keep && !api.refs.current.store.sessionOnly}
-              disabled={api.refs.current.store.sessionOnly}
-              onChange={(e) => setKeep(e.target.checked)}
-            />
-            <span>
-              <strong>{t(keep ? "keep" : "session")}</strong>
-              <small>{t(keep ? "keepHelp" : "sessionHelp")}</small>
-            </span>
-          </label>
-          {api.refs.current.store.sessionOnly && (
-            <p className="notice">{t("storageUnavailable")}</p>
-          )}
-        </Modal>
+      {adding && (
+        <AddBook
+          t={t}
+          pasted={adding.text}
+          sessionOnly={api.refs.current.store.sessionOnly}
+          onFile={chooseFile}
+          onText={(file, keep) => addFiles([file], keep)}
+          onClose={() => setAdding(null)}
+        />
       )}
       {credits && (
         <Modal
@@ -662,51 +689,26 @@ export default function App() {
           </p>
         </Modal>
       )}
-      {deleteBook && (
-        <Modal
-          title={t("removeTitle", { title: deleteBook.title })}
-          closeLabel={t("close")}
-          onClose={() => setDeleteBook(null)}
-        >
-          <p>
-            {t("removeBody", {
-              n: Object.keys(deleteBook.prepared).length,
-              size: bytes(deleteBytes),
-            })}
-          </p>
-          {Object.keys(deleteBook.prepared).length > 0 && (
-            <label>
-              {t("typeTitle")}
-              <input
-                autoComplete="off"
-                value={typed}
-                onChange={(e) => setTyped(e.target.value)}
-                placeholder={deleteBook.title}
-              />
-            </label>
-          )}
-          <div className="button-row modal-actions">
-            <button onClick={() => setDeleteBook(null)}>{t("cancel")}</button>
-            <button
-              className="danger"
-              disabled={
-                Object.keys(deleteBook.prepared).length > 0 &&
-                typed !== deleteBook.title
-              }
-              onClick={() =>
-                perform(async () => {
-                  const id = deleteBook.id;
-                  await api.remove(id);
-                  setUndo(id);
-                  setDeleteBook(null);
-                  if (selected === id) closeBook();
-                })
-              }
-            >
-              {t("removeConfirm")}
-            </button>
-          </div>
-        </Modal>
+      {details && (
+        <BookDetails
+          book={details}
+          t={t}
+          locale={prefs.locale}
+          onClose={() => setDetails(null)}
+          onSave={(named) =>
+            perform(async () => {
+              await api.update(details.id, { ...named, named: true });
+              setDetails(null);
+            })
+          }
+          onRemove={() =>
+            perform(async () => {
+              await api.remove(details.id);
+              setUndo(details);
+              setDetails(null);
+            })
+          }
+        />
       )}
       {clear && (
         <Modal

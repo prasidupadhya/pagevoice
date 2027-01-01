@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import JSZip from "jszip";
 import { test, expect } from "@playwright/test";
-import { books, fixture, sentenceTool, upload } from "./helpers";
+import { books, fixture, sentenceTool, toLibrary, upload } from "./helpers";
 
 const PNG = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
@@ -40,8 +40,10 @@ test("a library exported in one browser opens in another", async ({
 }) => {
   await page.goto("/app/");
   await upload(page, await coveredBook());
+  await toLibrary(page);
   await expect(page.locator(".shelf-book")).toHaveCount(1);
   await upload(page, fixture("sample-es.epub"));
+  await toLibrary(page);
   await expect(page.locator(".shelf-book")).toHaveCount(2);
   const [english] = (await books(page)).filter((b) => b.language === "en");
   await page

@@ -143,9 +143,12 @@ summary {
   min-height: var(--bar);
   padding: var(--space-2) var(--edge);
 }
-/* Its text, not its padding, ends on the page's edge. */
+/* Its text, not its padding, is on the page's edge. */
 .masthead > .ghost:last-child {
   margin-right: calc(-1 * var(--space-4));
+}
+.library-footer .ghost {
+  margin-right: calc(-1 * var(--space-3));
 }
 .brand {
   margin-right: auto;
@@ -216,7 +219,14 @@ p.danger {
   gap: var(--space-2);
   max-width: min(420px, calc(100vw - 32px));
 }
-/* In the reader, notices stay clear of the text and the player. */
+/* Notices cover neither the player nor the last buttons of the page. */
+.app-shell:has(.mini-player) .toast-stack {
+  bottom: calc(72px + var(--space-4) + env(safe-area-inset-bottom));
+}
+.app-shell:has(.toast-stack) .library-footer {
+  padding-bottom: 72px;
+}
+/* In the reader, they stay clear of the text and the player. */
 .has-reader .toast-stack {
   top: calc(var(--bar) + var(--space-3));
   bottom: auto;
@@ -235,7 +245,12 @@ p.danger {
   animation: appear 260ms var(--ease);
 }
 .toast > span {
+  display: -webkit-box;
   flex: 1;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow-wrap: anywhere;
 }
 .toast button {
   border-color: var(--control-line);
@@ -286,8 +301,15 @@ p.danger {
 .modal > h3 + p {
   margin-top: var(--space-1);
 }
+.modal form {
+  display: grid;
+  gap: var(--space-4);
+}
 .modal-actions {
   justify-content: flex-end;
+}
+.modal-actions .ghost {
+  margin: 0 auto 0 calc(-1 * var(--space-4));
 }
 .excerpt {
   max-height: 9em;
@@ -436,10 +458,16 @@ kbd {
 }
 .empty-room {
   display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  align-items: end;
+  gap: var(--space-8) clamp(40px, 7vw, 112px);
+  width: min(100%, 1120px);
+  margin: auto;
+}
+.empty-room > section {
+  display: grid;
   justify-items: start;
   gap: var(--space-5);
-  width: min(100%, 720px);
-  margin: auto;
 }
 .empty-room h1 {
   font-family: var(--serif);
@@ -447,13 +475,52 @@ kbd {
   font-weight: 600;
   letter-spacing: -0.025em;
   line-height: 1.05;
+  text-wrap: balance;
 }
-.empty-room p {
+.empty-room h1 + p {
   max-width: 54ch;
   font-size: var(--text-lg);
 }
 .empty-room .drop-well {
   min-height: 220px;
+  padding-inline: var(--space-4);
+}
+.empty-room .button-row {
+  gap: var(--space-5);
+}
+.samples h2 {
+  font-size: 1rem;
+  font-weight: 650;
+}
+.samples ul {
+  display: grid;
+  gap: var(--space-4);
+  width: 100%;
+}
+.samples button {
+  justify-content: start;
+  gap: var(--space-4);
+  width: 100%;
+  height: auto;
+  padding: var(--space-3);
+  border-color: var(--line);
+  border-radius: var(--radius-lg);
+  font-weight: 400;
+  text-align: left;
+}
+.samples .cover {
+  flex: none;
+  width: 72px;
+}
+.samples button > span {
+  display: grid;
+  gap: 2px;
+}
+.samples strong {
+  font-family: var(--serif);
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.25;
 }
 .cover {
   display: block;
@@ -523,9 +590,11 @@ kbd {
   text-wrap: balance;
   overflow-wrap: anywhere;
 }
-.continue .primary {
-  min-height: 48px;
+.continue .button-row {
   margin-top: var(--space-2);
+}
+.continue button {
+  min-height: 48px;
   padding: 0 var(--space-5);
 }
 .shelf-heading {
@@ -557,12 +626,35 @@ kbd {
   position: relative;
   min-width: 0;
 }
-.shelf-book h2 {
+.book-caption {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: var(--space-1);
   margin-top: var(--space-3);
+}
+.shelf-book h2 {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   font-family: var(--serif);
   font-size: 1.0625rem;
   font-weight: 600;
   overflow-wrap: anywhere;
+}
+/* Above the layer that opens the book, and as high as the title's first line. */
+.book-caption .icon-button {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  margin: -8px -12px -12px 0;
+  color: var(--muted);
+}
+.book-author {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .shelf-book p {
   font-size: var(--text-sm);
@@ -575,7 +667,7 @@ button.book-open {
   border-radius: 6px;
   transition: transform 200ms var(--ease);
 }
-/* The whole entry opens the book; the remove button sits above this layer. */
+/* The whole entry opens the book. */
 .book-open::after {
   content: "";
   position: absolute;
@@ -583,25 +675,6 @@ button.book-open {
 }
 .shelf-book:hover .book-open {
   transform: translateY(-3px);
-}
-button.book-remove {
-  position: absolute;
-  top: var(--space-2);
-  right: var(--space-2);
-  background: var(--ink);
-  color: var(--paper);
-}
-button.book-remove:hover:not(:disabled) {
-  background: var(--danger);
-}
-@media (hover: hover) {
-  .book-remove {
-    opacity: 0;
-  }
-  .shelf-book:hover .book-remove,
-  .book-remove:focus-visible {
-    opacity: 1;
-  }
 }
 .library-footer {
   display: flex;
@@ -1400,6 +1473,11 @@ button.play-button:hover:not(:disabled) {
   }
 }
 @media (max-width: 819px) {
+  .empty-room {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 640px;
+    margin-block: 0 auto;
+  }
   .reader {
     --inset: var(--edge);
   }
@@ -1441,6 +1519,14 @@ button.play-button:hover:not(:disabled) {
   }
 }
 @media (max-width: 599px) {
+  .continue button {
+    padding-inline: var(--space-4);
+  }
+  .library-footer .ghost {
+    flex-basis: 100%;
+    justify-content: flex-start;
+    margin-left: calc(-1 * var(--space-3));
+  }
   .shelf-room {
     gap: var(--space-7);
     padding-top: var(--space-4);

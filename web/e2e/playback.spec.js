@@ -5,8 +5,6 @@ import { books, fixture, sentenceTool, upload } from "./helpers";
 async function listen(page) {
   await page.goto("/app/");
   await upload(page, fixture("sample-epub3.epub"));
-  const [book] = await books(page);
-  await page.getByRole("button", { name: `Open book · ${book.title}` }).click();
   await sentenceTool(page, "Listen from here");
 }
 
@@ -48,7 +46,6 @@ test("the sentence editor says why a sentence could not be read again", async ({
   await page.route("https://huggingface.co/**", (route) => route.abort());
   await page.goto("/app/");
   await upload(page, fixture("sample-epub3.epub"));
-  await page.getByRole("button", { name: /^Open book/ }).click();
   await sentenceTool(page, "Edit sentence");
   const editor = page.getByRole("dialog");
   await editor
@@ -63,7 +60,6 @@ test("a book has its own address: reload opens it again and Back leads to the li
   await page.goto("/app/");
   await upload(page, fixture("sample-epub3.epub"));
   const [book] = await books(page);
-  await page.getByRole("button", { name: `Open book · ${book.title}` }).click();
   await expect(page).toHaveTitle(`${book.title} · PageVoice`);
   await page.reload();
   await expect(page.locator(".reader-title strong")).toHaveText(book.title);

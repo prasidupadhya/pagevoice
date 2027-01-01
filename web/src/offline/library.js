@@ -1,5 +1,6 @@
 import { NARRATION, currentVoice, defaultVoice } from "./engines";
 import { BACKUP_ENTRIES, BACKUP_LIMIT, loadZip, readBackup } from "./backup";
+import { outlineOf } from "./format";
 
 const request = (value) =>
   new Promise((resolve, reject) => {
@@ -127,15 +128,13 @@ const CONTENT = [
 ];
 const pick = (value, keys) =>
   Object.fromEntries(keys.filter((k) => k in value).map((k) => [k, value[k]]));
-const outlineOf = (chapters) =>
-  chapters.map((c) => ({ title: c.title, length: c.sentences.length }));
 function split(book) {
   const meta = { ...book };
   for (const key of CONTENT) delete meta[key];
   // The keyword index is rebuilt by the search worker; storing it tripled the
   // size of every book. Older records and backups may still carry one.
   delete meta.searchIndex;
-  if (book.chapters) meta.outline = outlineOf(book.chapters);
+  if (book.chapters) meta.outline = outlineOf(book);
   return { meta, content: { id: book.id, ...pick(book, CONTENT) } };
 }
 /** One sentence as a row, or undefined when it does not exist. Cheaper than
@@ -396,7 +395,7 @@ export class LibraryStore {
         sentence: 0,
       },
       settings: book.settings || defaultSettings(book.language),
-      outline: outlineOf(book.chapters),
+      outline: outlineOf(book),
     };
     if (this.books.has(value.id)) throw new Error("duplicateBook");
     if (keep)
@@ -425,7 +424,7 @@ export class LibraryStore {
           const changes = typeof patch === "function" ? patch(current) : patch;
           if (!changes) return null;
           const value = { ...current, ...changes };
-          if (changes.chapters) value.outline = outlineOf(changes.chapters);
+          if (changes.chapters) value.outline = outlineOf(changes);
           return value;
         };
         let value,
@@ -456,8 +455,7 @@ export class LibraryStore {
             }
             const metaChanges = { ...changes };
             for (const key of CONTENT) delete metaChanges[key];
-            if (changes.chapters)
-              metaChanges.outline = outlineOf(changes.chapters);
+            if (changes.chapters) metaChanges.outline = outlineOf(changes);
             table.put({ ...stored, ...metaChanges });
             const contentChanges = pick(changes, CONTENT);
             textChanged = Object.keys(contentChanges).length > 0;
@@ -787,7 +785,10 @@ export class LibraryStore {
             prepared: {},
             settings: settings || b.settings,
             coverBlob: await read("cover", `covers/${b.id}`),
-            sourceFile: await read("source", `sources/${b.id}`),
+            sourceFile: await read(
+              ["txt", "md", "html"].includes(b.format) ? "text" : "source",
+              `sources/${b.id}`,
+            ),
           },
           true,
         );

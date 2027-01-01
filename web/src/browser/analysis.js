@@ -16,9 +16,9 @@ export function analyzeSections(book) {
         count + String(sentence).trim().split(/\s+/u).filter(Boolean).length,
       0,
     );
-  // A paper is read from its first page, where its summary is.
+  // A paper or an article is read from its beginning.
   const isPaper =
-    book.format === "pdf" &&
+    book.format !== "epub" &&
     firstExplicitChapter < 0 &&
     chapters.reduce((count, chapter) => count + wordsIn(chapter), 0) < 30000;
   // Whatever comes before a preface is not the story yet either.
@@ -49,12 +49,13 @@ export function analyzeSections(book) {
     const sentences = chapter.sentences || [],
       words = wordsIn(chapter);
     // A title page, a dedication or a list, however the contents list names it.
-    const opening =
-      index < lastPreface ||
-      (words < 300 &&
-        ((index < firstExplicitChapter &&
-          !/\s\S*\d|\s[ivx]+$/u.test(fold(title))) ||
-          isBookTitle(title, book.title)));
+    const early = index < firstExplicitChapter,
+      named = isBookTitle(title, book.title),
+      opening =
+        index < lastPreface ||
+        (early && named) ||
+        (words < 300 &&
+          (named || (early && !/\s\S*\d|\s[ivx]+$/u.test(fold(title)))));
 
     if (chapter.reviewedKind) {
       kind = chapter.reviewedKind;

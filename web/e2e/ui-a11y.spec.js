@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { writeFile } from "node:fs/promises";
-import { fixture, upload } from "./helpers";
+import { fixture, toLibrary, upload } from "./helpers";
 const THEME_NAMES = { light: "Light", sepia: "Paper", dark: "Night" };
 async function setTheme(page, theme) {
   await page.getByRole("button", { name: "Display", exact: true }).click();
@@ -52,8 +52,10 @@ test("shelf and reader work at four sizes and three themes with keyboard dialogs
       });
     }
   }
-  await upload(page, fixture("sample-epub3.epub"));
-  await upload(page, fixture("native-text.pdf"));
+  for (const name of ["sample-epub3.epub", "native-text.pdf"]) {
+    await upload(page, fixture(name));
+    await toLibrary(page);
+  }
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.screenshot({
     path: "test-results/artifacts/shelf-dark-1440.png",

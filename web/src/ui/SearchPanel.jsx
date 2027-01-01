@@ -203,36 +203,24 @@ function SectionEditor({ book, index, api, t, run, onClose, onShow, toast }) {
   );
 }
 
-export default function Explore(props) {
+export default function SearchPanel(props) {
   const { book, t } = props,
+    { sections } = book.analysis,
     [editing, setEditing] = useState(null);
   return (
     <>
       <BookSearch {...props} />
       <section>
-        <h2>{t("structure")}</h2>
-        <p className="muted">{t("structureHelp")}</p>
+        <h2>{t("sections")}</h2>
+        <p className="muted">{t("sectionsHelp")}</p>
         <details>
-          <summary>
-            {t("reviewSections", {
-              n: book.analysis.sections.length,
-              review: book.analysis.reviewCount,
-            })}
-          </summary>
+          <summary>{t("showSections", { n: sections.length })}</summary>
           <ul className="rows">
-            {book.analysis.sections.map((s) => (
+            {sections.map((s) => (
               <li key={s.index}>
                 <span>
                   {s.title}
-                  <small>
-                    {t(s.kind === "chapter" ? "chapterType" : s.kind)} ·{" "}
-                    {t(s.confidence)} · {t(s.reason)}
-                  </small>
-                  {s.flags.map((flag) => (
-                    <small className="warning" key={flag}>
-                      {t(flag)}
-                    </small>
-                  ))}
+                  {s.kind !== "chapter" && <small>{t(s.kind)}</small>}
                 </span>
                 <button
                   className="icon-button"

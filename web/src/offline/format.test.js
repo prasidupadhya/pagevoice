@@ -4,7 +4,9 @@ import {
   fileName,
   progressOf,
   relativeTime,
+  secondsLeft,
   sectionSeconds,
+  textFile,
   timeText,
 } from "./format";
 
@@ -65,4 +67,37 @@ it("names files so that every system accepts them", () => {
   expect(fileName('Who? A/B: "the" \n end...', "mp3")).toBe(
     "Who A B the end.mp3",
   );
+});
+
+it("tells how long the rest of a book takes", () => {
+  const outline = [
+    { length: 2, seconds: 60 },
+    { length: 4, seconds: 100 },
+    { length: 3 },
+  ];
+  const left = (chapter, sentence) =>
+    secondsLeft({ outline, position: { chapter, sentence } });
+  expect(left(0, 0)).toBe(178);
+  expect(left(1, 1)).toBe(93);
+  expect(left(2, 3)).toBe(0);
+});
+
+it("names a pasted text after its first line", async () => {
+  const made = async (...args) => {
+    const file = textFile(...args);
+    return [file.name, (await file.text()).trim()];
+  };
+  expect(await made("The Sea\n\nIt was blue.", "")).toEqual([
+    "The Sea.txt",
+    "It was blue.",
+  ]);
+  expect(await made("The Sea\nIt was blue.", "Water")).toEqual([
+    "Water.txt",
+    "The Sea\nIt was blue.",
+  ]);
+  const long = "It was blue and deep and there was no end to it. ".repeat(3);
+  expect(await made(long, "")).toEqual([
+    "It was blue and deep and there was no end to it. It was….txt",
+    long.trim(),
+  ]);
 });

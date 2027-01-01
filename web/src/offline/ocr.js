@@ -1,8 +1,7 @@
 export async function createOCR(progress = () => {}) {
   const { createWorker, OEM } = await import("tesseract.js");
   const worker = await createWorker("eng+spa", OEM.LSTM_ONLY, {
-    workerPath: new URL("/runtime/ocr/worker.min.js", self.location.origin)
-      .href,
+    workerPath: new URL("/ocr-worker.js", self.location.origin).href,
     corePath: new URL("/runtime/ocr", self.location.origin).href,
     langPath: new URL("/language-data", self.location.origin).href,
     workerBlobURL: false,

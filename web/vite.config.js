@@ -16,6 +16,17 @@ export const browserPolicy = () =>
     "base-uri 'self'",
     "form-action 'self'",
   ].join("; ");
+// What the installed app opens from a folder, and takes when it is shared.
+const BOOK_TYPES = {
+  "application/pdf": [".pdf"],
+  "application/epub+zip": [".epub"],
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document": [
+    ".docx",
+  ],
+  "text/plain": [".txt"],
+  "text/markdown": [".md", ".markdown"],
+  "text/html": [".html", ".htm"],
+};
 // A cross-origin isolated page may use threads, which the voices outside
 // English need to keep up with playback. vercel.json sends the same headers.
 const isolation = {
@@ -43,7 +54,7 @@ export default defineConfig(({ command }) => ({
         name: "PageVoice",
         short_name: "PageVoice",
         description:
-          "Read, listen to and search PDFs and EPUBs in your browser.",
+          "Read, listen to and search books and documents in your browser.",
         lang: "en",
         categories: ["books", "education", "productivity"],
         theme_color: "#fdfdfb",
@@ -51,6 +62,23 @@ export default defineConfig(({ command }) => ({
         display: "standalone",
         start_url: "/app/",
         scope: "/",
+        launch_handler: { client_mode: "navigate-existing" },
+        file_handlers: [{ action: "/app/", accept: BOOK_TYPES }],
+        share_target: {
+          action: "/app/share",
+          method: "POST",
+          enctype: "multipart/form-data",
+          params: {
+            title: "title",
+            text: "text",
+            files: [
+              {
+                name: "files",
+                accept: Object.entries(BOOK_TYPES).flat(2),
+              },
+            ],
+          },
+        },
         icons: [
           { src: "/icon-192.png", sizes: "192x192", type: "image/png" },
           {
@@ -106,8 +134,7 @@ export default defineConfig(({ command }) => ({
           {
             urlPattern: ({ url }) =>
               url.origin === self.location.origin &&
-              (/^\/runtime\//u.test(url.pathname) ||
-                /^\/language-data\//u.test(url.pathname)),
+              url.pathname.startsWith("/runtime/"),
             // The app stores these files itself, once their hash is checked.
             handler: async ({ request }) =>
               (await (

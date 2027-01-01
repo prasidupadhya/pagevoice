@@ -60,6 +60,14 @@ beforeEach(() => {
       terminate() {}
     },
   );
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
   HTMLMediaElement.prototype.pause = vi.fn();
   HTMLMediaElement.prototype.play = vi.fn(async () => {});
 });
@@ -93,8 +101,11 @@ it("session-only import disappears in a fresh app instance, with keyboard-access
   fireEvent.change(screen.getByLabelText("Choose a file"), {
     target: { files: [new File(["book"], "book.epub")] },
   });
-  await screen.findByRole("heading", { name: "A quiet book" });
-  expect(screen.getByText(/Session only/)).toBeTruthy();
+  await screen.findByRole("tab", { name: "Read", selected: true });
+  await userEvent.click(
+    screen.getByRole("button", { name: "Back to library" }),
+  );
+  await screen.findByText(/Session only/);
   expect(fetch).not.toHaveBeenCalled();
   first.unmount();
   render(<App />);
@@ -106,20 +117,12 @@ it("session-only import disappears in a fresh app instance, with keyboard-access
     ).toBeTruthy(),
   );
 });
-it("announces an import, opens it, and finds text inside the reader", async () => {
+it("opens a new book, and finds text inside the reader", async () => {
   vi.stubGlobal("matchMedia", () => ({
     matches: false,
     addEventListener() {},
     removeEventListener() {},
   }));
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    },
-  );
   render(<App />);
   await screen.findByRole("heading", {
     name: "Add a book to start reading.",
@@ -127,9 +130,6 @@ it("announces an import, opens it, and finds text inside the reader", async () =
   fireEvent.change(screen.getByLabelText("Choose a file"), {
     target: { files: [new File(["book"], "book.epub")] },
   });
-  await screen.findByText('Added "A quiet book".');
-  expect(screen.getByText(/Not started/)).toBeTruthy();
-  await userEvent.click(screen.getByRole("button", { name: "Open" }));
   await screen.findByRole("tab", { name: "Read", selected: true });
   await userEvent.click(screen.getByRole("button", { name: "Find in book" }));
   await userEvent.type(
@@ -141,4 +141,29 @@ it("announces an import, opens it, and finds text inside the reader", async () =
     screen.getByRole("button", { name: "Back to library" }),
   );
   await screen.findByRole("heading", { name: "Continue reading" });
+});
+it("adds a pasted text, renames the book, removes it and brings it back", async () => {
+  render(<App />);
+  await userEvent.click(
+    await screen.findByRole("button", { name: "Paste text instead" }),
+  );
+  await userEvent.type(screen.getByLabelText("Text"), "It was blue.");
+  await userEvent.click(screen.getByRole("button", { name: "Add text" }));
+  await userEvent.click(
+    await screen.findByRole("button", { name: "Back to library" }),
+  );
+  await userEvent.click(
+    await screen.findByRole("button", { name: "Book details · A quiet book" }),
+  );
+  const title = screen.getByLabelText("Title");
+  await userEvent.clear(title);
+  await userEvent.type(title, "The sea");
+  await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
+  await userEvent.click(
+    await screen.findByRole("button", { name: "Book details · The sea" }),
+  );
+  await userEvent.click(screen.getByRole("button", { name: "Remove book" }));
+  await screen.findByRole("heading", { name: "Add a book to start reading." });
+  await userEvent.click(screen.getByRole("button", { name: "Undo" }));
+  await screen.findByRole("heading", { name: "The sea" });
 });

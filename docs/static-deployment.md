@@ -33,11 +33,13 @@ checked against its SHA-256 before it is kept.
 
 ## Verification checklist
 
-- Open an EPUB and a PDF. Check the language, the sections and the paragraphs.
+- Open a sample book from the front page, in a browser that has never opened the site.
+- Open an EPUB, a PDF and a Word file, and paste a text. Check the language, the sections,
+  the pictures and the paragraphs.
 - Listen in English and in Spanish. Pause, change speed, and move to another section.
 - Reload. The book, the position and the prepared audio are still there.
 - Go offline. Reload, open another book, and listen to a new sentence.
-- Add a scanned PDF online, and again offline.
+- Add a scanned PDF as the very first book of a new browser profile, and again offline.
 - Remove a book. No audio or text of it remains in the browser's storage.
 - Check the three themes at 360, 768 and 1440 px, and `/licenses/credits.html`.
 

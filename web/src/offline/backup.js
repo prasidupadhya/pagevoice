@@ -61,6 +61,7 @@ const backupBook = record(
     lastOpened: number,
     startChapter: index,
     structure: index,
+    named: flag,
     position: record({ chapter: index, sentence: index }, {}),
     bookmarks: list(rowName),
     warnings: list(record({ text }, { page: index })),
@@ -149,14 +150,16 @@ const KINDS = {
   ],
   source: [
     [/^%PDF-/u, "application/pdf"],
-    [/^PK\p{Cc}{2}/u, "application/epub+zip"],
+    [/^PK\p{Cc}{2}/u, "application/zip"],
   ],
+  // Text has no mark of its own, but other files have control characters.
+  text: [[/^(?:\P{Cc}|[\t\n\f\r\x80-\x9f])+$/u, "text/plain"]],
   audio: [[/^RIFF.{4}WAVE/su, "audio/wav"]],
 };
 /** The file with the type its first bytes show, or undefined for another kind. */
 async function ofKind(kind, blob) {
   const start = String.fromCharCode(
-      ...new Uint8Array(await blob.slice(0, 12).arrayBuffer()),
+      ...new Uint8Array(await blob.slice(0, 1024).arrayBuffer()),
     ),
     type = KINDS[kind].find(([pattern]) => pattern.test(start))?.[1];
   return type && blob.slice(0, blob.size, type);

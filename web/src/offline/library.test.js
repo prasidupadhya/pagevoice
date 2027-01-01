@@ -216,6 +216,20 @@ it("keeps only known fields and real covers, books and audio", async () => {
   expect(added.sourceFile).toBeUndefined();
   expect(added.prepared).toEqual({});
 });
+it("takes a text as the file of a book only when the book is a text", async () => {
+  const a = await store();
+  for (const [format, source, type] of [
+    ["txt", "Once upon a time…", "text/plain"],
+    ["txt", "MZ\x00\x03 a program", undefined],
+    ["epub", "Once upon a time…", undefined],
+    ["docx", "PK\x03\x04 a document", "application/zip"],
+  ]) {
+    const [id] = await a.importBackup(
+      await zipOf({ format }, { "sources/a": source }),
+    );
+    expect((await a.load(id)).sourceFile?.type).toBe(type);
+  }
+});
 it("rejects a backup whose needed fields are of the wrong kind", async () => {
   const a = await store();
   for (const wrong of [
@@ -465,7 +479,9 @@ it("opens the shelf without reading book text, and loads it when a book is opene
   const reopened = await store("split");
   const listed = reopened.get(added.id);
   expect(listed.chapters).toBeUndefined();
-  expect(listed.outline).toEqual([{ title: "Chapter 1", length: 2 }]);
+  expect(listed.outline).toEqual([
+    { title: "Chapter 1", length: 2, seconds: expect.any(Number) },
+  ]);
   const loaded = await reopened.load(added.id);
   expect(loaded.chapters[0].sentences).toEqual(book().chapters[0].sentences);
   // The keyword index is rebuilt by the search worker, never stored.
@@ -480,7 +496,7 @@ it("small updates leave the text alone; edits update the text and the outline", 
   const reopened = await store("updates");
   expect(reopened.get(added.id).position.sentence).toBe(1);
   expect(reopened.get(added.id).outline).toEqual([
-    { title: "Renamed", length: 1 },
+    { title: "Renamed", length: 1, seconds: 0 },
   ]);
   expect((await reopened.load(added.id)).chapters).toEqual(chapters);
 });
@@ -513,7 +529,9 @@ it("moves the text of books saved by the previous version into its own store", a
   db.close();
   const s = await store(name);
   expect(s.get("old").chapters).toBeUndefined();
-  expect(s.get("old").outline).toEqual([{ title: "Chapter 1", length: 2 }]);
+  expect(s.get("old").outline).toEqual([
+    { title: "Chapter 1", length: 2, seconds: expect.any(Number) },
+  ]);
   expect((await s.load("old")).chapters[0].sentences).toHaveLength(2);
 });
 it("removes many audio sentences at once", async () => {
