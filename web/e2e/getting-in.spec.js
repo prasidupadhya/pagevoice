@@ -18,6 +18,27 @@ test("a sample book opens from the front page, with its pictures", async ({
   expect(await books(page)).toHaveLength(1);
 });
 
+test("free books are there in other languages, also later on", async ({
+  page,
+}) => {
+  await page.goto("/app/");
+  await page.getByRole("radio", { name: "हिन्दी" }).check();
+  await page.getByRole("button", { name: /मसाला चाय/u }).click();
+  await expect(page.locator(".page figure img").first()).toBeVisible();
+  await toLibrary(page);
+  await page.getByRole("button", { name: "Add a book" }).click();
+  await page.getByRole("button", { name: "Free books" }).click();
+  await page.getByRole("radio", { name: "Deutsch" }).check();
+  await page.getByRole("button", { name: /Max und Moritz/u }).click();
+  await expect(
+    page.getByRole("heading", { name: "Das Vorwort", level: 1 }),
+  ).toBeVisible();
+  expect((await books(page)).map((b) => b.language).sort()).toEqual([
+    "de",
+    "hi",
+  ]);
+});
+
 test("a pasted text becomes a book", async ({ page }) => {
   await page.goto("/app/");
   await page.locator(".empty-room").waitFor();

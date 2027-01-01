@@ -492,12 +492,20 @@ kbd {
   font-size: 1rem;
   font-weight: 650;
 }
-.samples ul {
+.free-books {
   display: grid;
   gap: var(--space-4);
   width: 100%;
 }
-.samples button {
+.free-books .segmented {
+  grid-auto-flow: row;
+  grid-template-columns: repeat(4, 1fr);
+}
+.free-books ul {
+  display: grid;
+  gap: var(--space-3);
+}
+.free-books li button {
   justify-content: start;
   gap: var(--space-4);
   width: 100%;
@@ -508,15 +516,18 @@ kbd {
   font-weight: 400;
   text-align: left;
 }
-.samples .cover {
+.free-books .cover {
   flex: none;
-  width: 72px;
+  width: 60px;
 }
-.samples button > span {
+.free-books li button > span {
   display: grid;
   gap: 2px;
 }
-.samples strong {
+.free-books a {
+  white-space: nowrap;
+}
+.free-books strong {
   font-family: var(--serif);
   font-size: 1.0625rem;
   font-weight: 600;
@@ -732,6 +743,9 @@ button.book-open {
   line-height: 1.25;
 }
 .reader-title > * {
+  /* Devanagari vowel signs stand above the line. */
+  margin-block: -4px;
+  padding-block: 4px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

@@ -8,7 +8,8 @@ integration, no API key handling, and no model calls.
 
 - Import EPUB, PDF, Word, Markdown, text files and saved web pages in the browser, or
   paste a text. Scanned PDFs are read with on-device text recognition (English and
-  Spanish), fetched the first time it is needed. Two illustrated books come with the site.
+  Spanish), fetched the first time it is needed. 24 free books in eight
+  languages come with the site.
 - Read with contents, pictures, bookmarks, themes, typeface, text size and line width,
   and focus mode.
 - Listen with [voices](voices.md) in eight languages that run on your device. No text is

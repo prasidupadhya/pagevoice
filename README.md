@@ -56,8 +56,8 @@ PageVoice tries to do both in one place, without sending the document anywhere.
 - Import EPUB, PDF, Word, Markdown, text files and saved web pages, or paste a text.
   Scanned PDFs work too: text recognition runs in the browser and is fetched
   automatically the first time it is needed.
-- Start without a file of your own: two illustrated classics, one in English and one in
-  Spanish, come with the site.
+- Start without a file of your own: 24 free books come with the site, three in each of
+  the eight languages.
 - Open books with the installed app from a folder, or share them with it on Android.
 - See a book the way it was made: its chapters and parts, its pictures and captions, and
   poems line by line. Licence texts, running titles, page numbers and note marks are not

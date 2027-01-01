@@ -34,6 +34,7 @@ checked against its SHA-256 before it is kept.
 ## Verification checklist
 
 - Open a sample book from the front page, in a browser that has never opened the site.
+  Open a free book in another language from the library.
 - Open an EPUB, a PDF and a Word file, and paste a text. Check the language, the sections,
   the pictures and the paragraphs.
 - Listen in English and in Spanish. Pause, change speed, and move to another section.

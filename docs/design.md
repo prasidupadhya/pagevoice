@@ -32,8 +32,10 @@ three are self-hosted, under the SIL Open Font License.
 
 ## The library
 
-- An empty library offers four ways in: a file, pasted text, a sample book, and places
-  with free books. A new book opens by itself.
+- An empty library offers four ways in: a file, pasted text, the free books that come
+  with the site, and places with more of them. A new book opens by itself.
+- The free books show one language at a time, first the one of the reader's browser.
+  They stay within reach under "Add a book".
 - The last book is on top, with one button to read on and one to listen on.
 - Every book shows how much listening time is left. Its title, author and removal are
   behind one button. A removed book can be brought back for a moment, so nothing asks

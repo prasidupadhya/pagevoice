@@ -333,6 +333,7 @@ export default {
   titleHint: "Si lo dejas vacío, se toma de la primera línea",
   addText: "Añadir texto",
   samples: "¿No tienes un libro a mano? Prueba uno de estos",
+  freeShelf: "Libros gratis",
   freeBooks: "Miles más, gratis:",
   listen: "Escuchar",
   finishedBook: "Terminado",

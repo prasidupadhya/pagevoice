@@ -1,20 +1,30 @@
 import { useState } from "react";
 import { FileUp } from "lucide-react";
 import { textFile } from "../offline/format";
+import FreeBooks from "./FreeBooks";
 import Modal from "./Modal";
 
-/** Adds a file or a pasted text. `pasted` opens it with the text. */
+/** Adds a file, a pasted text or a free book. `pasted` opens it with the text. */
 export default function AddBook({
   t,
+  locale,
   pasted,
   sessionOnly,
   onFile,
   onText,
+  onSample,
   onClose,
 }) {
   const [text, setText] = useState(pasted),
     [title, setTitle] = useState(""),
+    [free, setFree] = useState(false),
     [keep, setKeep] = useState(!sessionOnly);
+  if (free)
+    return (
+      <Modal title={t("freeShelf")} onClose={onClose} closeLabel={t("close")}>
+        <FreeBooks {...{ t, locale, onSample }} />
+      </Modal>
+    );
   return (
     <Modal title={t("add")} onClose={onClose} closeLabel={t("close")}>
       {text === null ? (
@@ -25,9 +35,14 @@ export default function AddBook({
             <span>{t("dropHint")}</span>
             <small>{t("formats")}</small>
           </button>
-          <button className="text-button" onClick={() => setText("")}>
-            {t("pasteText")}
-          </button>
+          <div className="button-row">
+            <button className="text-button" onClick={() => setText("")}>
+              {t("pasteText")}
+            </button>
+            <button className="text-button" onClick={() => setFree(true)}>
+              {t("freeShelf")}
+            </button>
+          </div>
         </>
       ) : (
         <form
