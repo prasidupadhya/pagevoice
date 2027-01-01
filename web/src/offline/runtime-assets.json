@@ -68,13 +68,13 @@
   "phonon": [
     {
       "url": "/runtime/phonon/phonon_tts.js",
-      "size": 38362,
-      "sha256": "99187977ebc22d3439a9c79e5d54a52d668e7e2b2c20fb2077991a233321b000"
+      "size": 38374,
+      "sha256": "eb82e51be84ef9771ccd64faf9eaf8f9546dfaab0cb21fceb2b4b85e3da2879f"
     },
     {
       "url": "/runtime/phonon/phonon_tts_simd_bg.wasm",
-      "size": 5408687,
-      "sha256": "6cbc50481badd9f95d3c4edb6b22f5b035ae0290a0269fdd948adb69a8c7bf84"
+      "size": 5442878,
+      "sha256": "aa9643e4980e3fa1315966caa3defaee90b02c1e1f2c235c10f44a393f1efd90"
     }
   ]
 }
