@@ -1,5 +1,5 @@
-// Narration runs on this device in a Web Worker: Phonon reads English, Kokoro
-// and Piper read Spanish. No text leaves the browser; the only network requests
+// Narration runs on this device in a Web Worker: Phonon reads English, and
+// Kitten TTS reads every other language. No text leaves the browser; the only network requests
 // are the fixed voice files, fetched once and checked against pinned hashes.
 export const NARRATION = "local";
 
@@ -11,6 +11,15 @@ const voice = (id, name, locale, gender, engine, model = engine) => ({
   engine,
   model,
 });
+const kitten = (name, locale, gender) =>
+  voice(
+    name.toLowerCase(),
+    name,
+    locale,
+    gender,
+    "kitten",
+    `kitten-${locale.split("-")[0]}`,
+  );
 // The first voice of a language is its default. docs/voices.md has the
 // listening tests behind the choice.
 export const VOICES = [
@@ -23,10 +32,25 @@ export const VOICES = [
   voice("imogen", "Imogen", "en-GB", "female", "phonon"),
   voice("hugh", "Hugh", "en-GB", "male", "phonon"),
   voice("edwin", "Edwin", "en-GB", "male", "phonon"),
-  voice("ef_dora", "Dora", "es-ES", "female", "kokoro"),
-  voice("em_alex", "Alex", "es-ES", "male", "kokoro"),
-  // Piper's voice catalogue lists the Sharvard speakers as { M: 0, F: 1 }.
-  voice("sharvard:1", "Sharvard", "es-ES", "female", "piper", "sharvard"),
+  kitten("Elena", "es-ES", "female"),
+  kitten("Mateo", "es-ES", "male"),
+  kitten("Sofia", "es-ES", "female"),
+  kitten("Pablo", "es-ES", "male"),
+  kitten("Nicolas", "fr-FR", "male"),
+  kitten("Juliette", "fr-FR", "female"),
+  kitten("Gabriel", "fr-FR", "male"),
+  kitten("Mia", "de-DE", "female"),
+  kitten("Lukas", "de-DE", "male"),
+  kitten("Anna", "de-DE", "female"),
+  kitten("Paul", "de-DE", "male"),
+  kitten("Francesca", "it-IT", "female"),
+  kitten("Giorgio", "it-IT", "male"),
+  kitten("Alessandro", "it-IT", "male"),
+  kitten("Davide", "it-IT", "male"),
+  kitten("Larissa", "pt-BR", "female"),
+  kitten("Juliana", "pt-BR", "female"),
+  kitten("Caio", "pt-BR", "male"),
+  kitten("Gustavo", "pt-BR", "male"),
 ];
 // Voices that were replaced, and the closest one that reads now. Saved books
 // and [voice:…] marks may still name them.
@@ -39,8 +63,11 @@ const REPLACED = {
   bf_isabella: "imogen",
   bm_george: "hugh",
   bm_daniel: "edwin",
-  davefx: "em_alex",
-  "sharvard:0": "em_alex",
+  davefx: "mateo",
+  ef_dora: "elena",
+  em_alex: "mateo",
+  "sharvard:0": "mateo",
+  "sharvard:1": "sofia",
 };
 export const currentVoice = (id) => REPLACED[id] || id;
 export const voiceById = (id) => VOICES.find((v) => v.id === currentVoice(id));

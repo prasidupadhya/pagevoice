@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { pronounced, spokenEnglish, spokenSpanish } from "./spoken";
-import { kokoroPhonemes } from "./kokoro";
+import { pronounced, spokenEnglish, spokenText } from "./spoken";
+import { kittenPhonemes } from "./kitten";
 import { plausible } from "./phonon";
 
 describe("spokenEnglish", () => {
@@ -29,23 +29,23 @@ it("leaves out web prefixes and citation numbers, but not years or lone notes", 
   expect(
     spokenEnglish("Networks [41, 44] and VGG[7] are at https://www.a.org/x."),
   ).toBe("Networks and VGG are at a.org/x.");
-  expect(spokenSpanish("Según el estudio [3–5], sí.")).toBe(
+  expect(spokenText("Según el estudio [3–5], sí.", "es")).toBe(
     "Según el estudio, sí.",
   );
   expect(spokenEnglish("[12] He, K. 2016.")).toBe("[12] He, K. 2016.");
 });
 
 it("reads Spanish abbreviations and grouped digits as words", () => {
-  expect(spokenSpanish("El Sr. García y la Dra. Pérez.")).toBe(
+  expect(spokenText("El Sr. García y la Dra. Pérez.", "es")).toBe(
     "El señor García y la doctora Pérez.",
   );
-  expect(spokenSpanish("EE. UU., pág. 3, n.º 12")).toBe(
+  expect(spokenText("EE. UU., pág. 3, n.º 12", "es")).toBe(
     "Estados Unidos, página 3, número 12",
   );
-  expect(spokenSpanish("Costó 1.250,50 € en 1928.")).toBe(
+  expect(spokenText("Costó 1.250,50 € en 1928.", "es")).toBe(
     "Costó 1250,50 € en 1928.",
   );
-  expect(spokenSpanish("Leyó la carta tres veces.")).toBe(
+  expect(spokenText("Leyó la carta tres veces.", "es")).toBe(
     "Leyó la carta tres veces.",
   );
 });
@@ -64,13 +64,56 @@ it("says whole words the way the reader wrote them", () => {
   expect(pronounced("El niño.", [["ni", "no"]])).toBe("El niño.");
 });
 
-it("writes eSpeak affricates in Kokoro's alphabet", () => {
-  expect(
-    kokoroPhonemes([
-      { phonemes: ["n", "o", "t", "ʃ", "e"] },
-      { phonemes: ["d", "ʒ"] },
-    ]),
-  ).toBe("noʧe ʤ");
+it("reads abbreviations, Roman numerals and dates in every language", () => {
+  for (const [language, written, spoken] of [
+    ["fr", "M. Dupont et MM. Roux", "monsieur Dupont et messieurs Roux"],
+    ["fr", "CHAPITRE V", "CHAPITRE 5"],
+    ["fr", "Louis XIV, au XIXe siècle", "Louis 14, au dix-neuvième siècle"],
+    ["fr", "Il a dix vis.", "Il a dix vis."],
+    ["de", "z. B. Dr. Weber, S. 12", "zum Beispiel Doktor Weber, Seite 12"],
+    ["de", "Kapitel IV", "Kapitel 4"],
+    ["de", "Am 14. März", "Am vierzehnten März"],
+    [
+      "de",
+      "Ludwig XIV. regierte 1.250 Tage.",
+      "Ludwig vierzehnte regierte 1250 Tage.",
+    ],
+    [
+      "it",
+      "Il sig. Rossi e la sig.ra Bianchi",
+      "Il signor Rossi e la signora Bianchi",
+    ],
+    [
+      "pt",
+      "O Sr. Silva e D. Maria, pág. 3",
+      "O senhor Silva e dona Maria, página 3",
+    ],
+    ["pt", "D. Pedro II", "dom Pedro II"],
+  ])
+    expect(spokenText(written, language)).toBe(spoken);
+});
+
+it("pauses at an ellipsis instead of joining the words around it", () => {
+  for (const [written, spoken] of [
+    ["No sé… quizá mañana.", "No sé; quizá mañana."],
+    ["C’era una volta... — Un re!", "C’era una volta; Un re!"],
+    ["…y entonces?", "y entonces?"],
+    ["«¿Qué…?» Nada…", "«¿Qué?» Nada."],
+  ])
+    expect(spokenText(written, "it")).toBe(spoken);
+});
+
+it("writes eSpeak's phonemes in the alphabet of the Kitten voices", () => {
+  const line = (text) => ({ phonemes: [...text] });
+  expect(kittenPhonemes([line("nˈotʃe."), line("dʒa")], "es")).toBe(
+    "nˈoʧe. ʤa",
+  );
+  // The space that is missing after a full stop comes back.
+  expect(kittenPhonemes([line("teɾθˈeɾo.la, ¿si?")], "es")).toBe(
+    "teɾθˈeɾo. la, si?",
+  );
+  expect(kittenPhonemes([line("ɪc\u0327 tsaɪt")], "de")).toBe("ɪç ʦIt");
+  expect(kittenPhonemes([line("tʁɑ̃tsis")], "fr")).toBe("tʁɑ̃tsis");
 });
 
 it("rejects takes far shorter or longer than their text", () => {

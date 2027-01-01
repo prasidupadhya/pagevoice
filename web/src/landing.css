@@ -161,7 +161,7 @@
 .sample-languages {
   position: relative;
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, 1fr);
   justify-self: start;
   padding: 3px;
   border: 1px solid var(--control-line);
@@ -169,14 +169,24 @@
 }
 .sample-languages::before {
   position: absolute;
-  inset: 3px 50% 3px 3px;
+  inset: 3px;
+  width: calc((100% - 6px) / 3);
+  height: calc((100% - 6px) / 2);
   border-radius: calc(var(--radius) - 3px);
   background: var(--ink);
   content: "";
+  transform: translate(var(--column, 0), var(--row, 0));
   transition: transform 320ms var(--ease);
 }
-.sample-languages:has([data-choose="es"][aria-pressed="true"])::before {
-  transform: translateX(100%);
+/* The mark slides to the chosen language, in two rows of three. */
+.sample-languages:has(:nth-child(3n + 2)[aria-pressed="true"]) {
+  --column: 100%;
+}
+.sample-languages:has(:nth-child(3n)[aria-pressed="true"]) {
+  --column: 200%;
+}
+.sample-languages:has(:nth-child(n + 4)[aria-pressed="true"]) {
+  --row: 100%;
 }
 .landing .sample-languages button {
   position: relative;

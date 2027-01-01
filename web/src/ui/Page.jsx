@@ -295,6 +295,7 @@ export default function Page({
           className="page-text"
           style={{ height: virtual.getTotalSize() }}
           lang={book.language}
+          dir="auto"
         >
           {items.map(({ index, start }) => {
             const [first, end] = paragraphs[index],

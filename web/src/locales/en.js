@@ -188,10 +188,10 @@ export default {
   licenses: "Open licenses & source notices",
   modelLicense: "Voices and fonts",
   creditsNames:
-    "Voices: Phonon 31M by Gradium, Apache-2.0 (English); Kokoro-82M, Apache-2.0, and the Sharvard voice for Piper, MIT (Spanish); eSpeak NG, GPL-3.0. Text recognition: Tesseract, Apache-2.0. ONNX Runtime, MIT. MP3: LAME, LGPL-2.0. Source Serif 4, Hanken Grotesk and Atkinson Hyperlegible Next, SIL OFL-1.1.",
+    "Voices: Phonon 31M by Gradium, Apache-2.0 (English); Kitten TTS 2 Nano by KittenML, Apache-2.0 (the other languages); eSpeak NG, GPL-3.0. Text recognition: Tesseract, Apache-2.0. ONNX Runtime, MIT. MP3: LAME, LGPL-2.0. Source Serif 4, Hanken Grotesk and Atkinson Hyperlegible Next, SIL OFL-1.1.",
   limits: "Limits",
   limitsBody:
-    "The first listen fetches a voice: about 72 MB for English and 111 to 127 MB for Spanish. Text recognition and speaker detection can be wrong. Audio preparation may pause while this tab is in the background.",
+    "The first listen fetches a voice: about 73 MB for English and 53 MB for another language. Text recognition and speaker detection can be wrong. Audio preparation may pause while this tab is in the background.",
   dismiss: "Dismiss",
   bookProgress: "{percent}% read",
   bookmarkSaved: "Bookmark saved",
@@ -286,7 +286,7 @@ export default {
   voiceHelp:
     "Every voice runs on this device. A voice is fetched the first time you use it and works offline after that. Play a sample before you choose.",
   noVoicesForLanguage:
-    "No narration voice is available for this book's language. Set the book language to English or Spanish.",
+    "No voice reads this book's language. If it is the wrong language, choose another one under Voice & cast.",
   voiceMale: "Male",
   voiceFemale: "Female",
   voiceUnknown: "Choose a narration voice in Voice & cast first.",
@@ -307,7 +307,6 @@ export default {
   epubTextLimit: "This EPUB exceeds the text safety limit.",
   encryptedOrInvalid:
     "This file is protected, encrypted or damaged, so it cannot be opened.",
-  unsupportedLanguage: "Narration supports English and Spanish books.",
   ocrLoading: "Loading text recognition (first time only)",
   ocrLoadFailed:
     "Text recognition for scanned pages could not be fetched. Check your connection and try again; this is only needed once.",

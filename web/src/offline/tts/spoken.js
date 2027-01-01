@@ -42,28 +42,139 @@ export const spokenEnglish = (text) =>
       : `${word[0].toUpperCase()}${word.slice(1).toLowerCase()} ${romanValue(numeral)}`,
   );
 
-// eSpeak NG spells these out, or pauses at their points.
-const SPANISH = [
-  [/\bEE\.?\s?UU\b\.?/gu, "Estados Unidos"],
-  [/\bSres\.\s/giu, "señores "],
-  [/\bSra\.\s/giu, "señora "],
-  [/\bSrta\.\s/giu, "señorita "],
-  [/\bSr\.\s/giu, "señor "],
-  [/\bDra\.\s/giu, "doctora "],
-  [/\bDr\.\s/giu, "doctor "],
-  [/\bD\.\s(?=\p{Lu}\p{Ll})/gu, "don "],
-  [/\bD\.?ª\s/gu, "doña "],
-  [/\bUds\.\s/gu, "ustedes "],
-  [/\bUd\.\s/gu, "usted "],
-  [/\bpágs?\.\s(?=\d)/giu, "página "],
-  [/\bcap\.\s(?=\d)/giu, "capítulo "],
-  [/\bAvda?\.\s/gu, "avenida "],
-  [/\bn\.?º\s?(?=\d)/giu, "número "],
-  // 1.250.000 is one number: the points only group its digits.
-  [/\b\d{1,3}(?:\.\d{3})+\b/gu, (number) => number.replaceAll(".", "")],
+/** "XIV" becomes "14" where eSpeak NG would add the word "Roman". */
+const romanNumbers = [
+  new RegExp(`\\b(?=[IVXL]{2})(${NUMERAL})(?![\\p{L}’'])`, "giu"),
+  (match, numeral) =>
+    numeral === numeral.toUpperCase() ? romanValue(numeral) : match,
 ];
-export const spokenSpanish = (text) =>
-  SPANISH.reduce(
+const headingNumbers = (words) => [
+  new RegExp(`\\b(${words})\\s+(${NUMERAL})(?![\\p{L}\\p{N}’'])`, "giu"),
+  (match, word, numeral) => `${word} ${romanValue(numeral)}`,
+];
+// 1.250.000 is one number: the points only group its digits.
+const groupedDigits = [
+  /\b\d{1,3}(?:\.\d{3})+\b/gu,
+  (number) => number.replaceAll(".", ""),
+];
+const FRENCH_ORDINALS =
+  "deuxième troisième quatrième cinquième sixième septième huitième neuvième dixième onzième douzième treizième quatorzième quinzième seizième dix-septième dix-huitième dix-neuvième vingtième vingt-et-unième".split(
+    " ",
+  );
+const GERMAN_ORDINALS =
+  "erste zweite dritte vierte fünfte sechste siebte achte neunte zehnte elfte zwölfte dreizehnte vierzehnte fünfzehnte sechzehnte siebzehnte achtzehnte neunzehnte zwanzigste einundzwanzigste zweiundzwanzigste dreiundzwanzigste vierundzwanzigste fünfundzwanzigste sechsundzwanzigste siebenundzwanzigste achtundzwanzigste neunundzwanzigste dreißigste einunddreißigste".split(
+    " ",
+  );
+
+// eSpeak NG drops "…" and joins the words around it: "sé… quizá" is one word.
+const DOTS = "\\s*(?:…|\\.{3,})\\s*";
+const ellipses = [
+  [new RegExp(`^${DOTS}`, "u"), ""],
+  [new RegExp(`${DOTS}(?=[?!.,;:»”)])`, "gu"), ""],
+  [new RegExp(`${DOTS}(?:[—–]\\s*)?(?=\\S)`, "gu"), "; "],
+  [new RegExp(DOTS, "gu"), "."],
+];
+
+// What eSpeak NG spells out, pauses at or misreads, by language.
+const RULES = {
+  es: [
+    [/\bEE\.?\s?UU\b\.?/gu, "Estados Unidos"],
+    [/\bSres\.\s/giu, "señores "],
+    [/\bSra\.\s/giu, "señora "],
+    [/\bSrta\.\s/giu, "señorita "],
+    [/\bSr\.\s/giu, "señor "],
+    [/\bDra\.\s/giu, "doctora "],
+    [/\bDr\.\s/giu, "doctor "],
+    [/\bD\.\s(?=\p{Lu}\p{Ll})/gu, "don "],
+    [/\bD\.?ª\s/gu, "doña "],
+    [/\bUds\.\s/gu, "ustedes "],
+    [/\bUd\.\s/gu, "usted "],
+    [/\bpágs?\.\s(?=\d)/giu, "página "],
+    [/\bcap\.\s(?=\d)/giu, "capítulo "],
+    [/\bAvda?\.\s/gu, "avenida "],
+    [/\bn\.?º\s?(?=\d)/giu, "número "],
+    groupedDigits,
+  ],
+  fr: [
+    [/\bMM\.\s/gu, "messieurs "],
+    [/\bM\.\s(?=\p{Lu})/gu, "monsieur "],
+    [/\bDr\.?\s(?=\p{Lu})/gu, "docteur "],
+    [/\bav\.\sJ\.-C\./gu, "avant Jésus-Christ"],
+    [/\bapr?\.\sJ\.-C\./gu, "après Jésus-Christ"],
+    [/\bpp?\.\s(?=\d)/gu, "page "],
+    [/\bchap\.\s(?=\d)/giu, "chapitre "],
+    [/\bn[°º]\s?(?=\d)/giu, "numéro "],
+    headingNumbers("chapitre|livre|partie|tome|volume|acte|scène|chant"),
+    [
+      /\b([IVXL]+|\d{1,2})(?:e|è|ème)(?!\p{L})/gu,
+      (match, number) =>
+        FRENCH_ORDINALS[(Number(number) || romanValue(number)) - 2] || match,
+    ],
+    romanNumbers,
+  ],
+  de: [
+    [/\bz\.\s?B\./gu, "zum Beispiel"],
+    [/\bd\.\s?h\./gu, "das heißt"],
+    [/\bu\.\s?a\./gu, "unter anderem"],
+    [/\bHr\.\s/gu, "Herr "],
+    [/\bFr\.\s(?=\p{Lu})/gu, "Frau "],
+    [/\bDr\.\s/gu, "Doktor "],
+    [/\bProf\.\s/gu, "Professor "],
+    [/\bSt\.\s(?=\p{Lu})/gu, "Sankt "],
+    [/\bNr\.\s/gu, "Nummer "],
+    [/\bS\.\s(?=\d)/gu, "Seite "],
+    [/\bBd\.\s/gu, "Band "],
+    [/\bKap\.\s/gu, "Kapitel "],
+    [/\bvgl\.\s/giu, "vergleiche "],
+    [/\bbzw\./gu, "beziehungsweise"],
+    [/\bca\.\s/gu, "circa "],
+    [/\busw\b(?:\.(?=\s\p{Ll}))?/gu, "und so weiter"],
+    headingNumbers("kapitel|buch|teil|band|akt|szene|gesang"),
+    romanNumbers,
+    groupedDigits,
+    // "am 14. März", "im 19. Jahrhundert", "Ludwig XIV. regierte".
+    [
+      /(\b(?:am|im|vom|zum|beim|dem|den|des)\s)?\b(\d{1,2})\.(?=\s\p{L})/giu,
+      (match, before = "", number) => {
+        const word = GERMAN_ORDINALS[number - 1];
+        return word ? `${before}${word}${before && "n"}` : match;
+      },
+    ],
+  ],
+  it: [
+    [/\bsig\.?ra\s/giu, "signora "],
+    [/\bsig\.?na\s/giu, "signorina "],
+    [/\bsigg\.\s/giu, "signori "],
+    [/\bsig\.\s/giu, "signor "],
+    [/\bdott\.?ssa\s/giu, "dottoressa "],
+    [/\b(?:dott|dr)\.\s/giu, "dottor "],
+    [/\bprof\.\s/giu, "professor "],
+    [/\bpagg?\.\s(?=\d)/giu, "pagina "],
+    [/\bcap\.\s(?=\d)/giu, "capitolo "],
+    [/\bn\.\s(?=\d)/gu, "numero "],
+    [/\becc\b/gu, "eccetera"],
+    groupedDigits,
+  ],
+  pt: [
+    [/\bV\.\s?Ex\.?ª/gu, "vossa excelência"],
+    [/\bSrs\.\s/giu, "senhores "],
+    [/\bSra\.\s/giu, "senhora "],
+    [/\bSr\.\s/giu, "senhor "],
+    [/\bDra\.\s/giu, "doutora "],
+    [/\bDr\.\s/giu, "doutor "],
+    [/\bProfa\.\s/giu, "professora "],
+    [/\bProf\.\s/giu, "professor "],
+    [/\bD\.\s(?=\p{Lu}\p{L}*a\b)/gu, "dona "],
+    [/\bD\.\s(?=\p{Lu}\p{Ll})/gu, "dom "],
+    [/\bpágs?\.\s(?=\d)/giu, "página "],
+    [/\bcap\.\s(?=\d)/giu, "capítulo "],
+    [/\bn\.?º\s?(?=\d)/giu, "número "],
+    groupedDigits,
+  ],
+};
+/** The text as it should be read aloud, for the languages eSpeak NG reads. */
+export const spokenText = (text, language) =>
+  [...ellipses, ...RULES[language]].reduce(
     (value, [from, to]) => value.replace(from, to),
     withoutNoise(text),
   );

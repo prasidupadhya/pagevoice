@@ -220,7 +220,7 @@ it("rejects a backup whose needed fields are of the wrong kind", async () => {
   const a = await store();
   for (const wrong of [
     { title: { evil: true } },
-    { language: "xx" },
+    { language: "<b>" },
     { chapters: [] },
     { chapters: [{ title: "x", sentences: [{}] }] },
     { prepared: { "0:0": { key: "b/0:0/x", signature: "x" } } },
@@ -433,7 +433,7 @@ it("gives new books an on-device voice for their language", async () => {
     voice: "hadley",
   });
   expect((await s.add({ ...book(), language: "es" })).settings.voice).toBe(
-    "ef_dora",
+    "elena",
   );
 });
 it("resets books narrated by an earlier service so they use local voices", async () => {

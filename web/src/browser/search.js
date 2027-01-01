@@ -1,15 +1,14 @@
-const STOPWORDS = {
-  en: new Set(
-    "a an and are as at be been but by for from had has have he her hers him his i if in into is it its me my of on or our she so than that the their them then there they this to was we were what when where which who will with you your".split(
-      " ",
-    ),
-  ),
-  es: new Set(
-    "a al algo como con contra cual cuando de del desde donde el ella ellas ellos en entre era es esa ese eso esta este esto fue ha hasta la las le les lo los más me mi mis ni no o para pero por que se sin su sus te tu tus un una uno unas unos y ya".split(
-      " ",
-    ),
-  ),
-};
+// Folded like the text, so without accents.
+const STOPWORDS = Object.fromEntries(
+  Object.entries({
+    en: "a an and are as at be been but by for from had has have he her hers him his i if in into is it its me my of on or our she so than that the their them then there they this to was we were what when where which who will with you your",
+    es: "a al algo como con contra cual cuando de del desde donde el ella ellas ellos en entre era es esa ese eso esta este esto fue ha hasta la las le les lo los mas me mi mis ni no o para pero por que se sin su sus te tu tus un una uno unas unos y ya",
+    fr: "a au aux avec ce ces cette dans de des du elle elles en est et etait eux il ils je la le les leur lui ma mais me mes moi mon ne nos notre nous on ou par pas pour qu que qui sa se ses son sont sur ta te tes toi ton tu un une vos votre vous y",
+    de: "aber als am an auch auf aus bei bin bist da das dass dem den der des die du durch ein eine einem einen einer er es fur hat hatte ich ihr ihre im in ist ja kann man mich mir mit nach nicht noch nur ob oder sein seine sich sie sind so uber um und uns unter vom von vor war was wenn wer wie wir zu zum zur",
+    it: "a ad al alla anche che chi ci come con da dal dalla degli dei del della delle di e ed era gli ha i il in io la le lei lo loro lui ma mi ne nel nella no noi non o per piu quando se si sono su sua sue suo suoi tra tu un una uno vi voi",
+    pt: "a ao aos as ate com como da das de do dos e ela elas ele eles em entre era essa esse esta este eu foi ha isso isto ja lhe mais mas me meu minha na nas nem no nos nao o os ou para pela pelo por quando que se sem ser seu seus so sua suas te um uma voce",
+  }).map(([language, words]) => [language, new Set(words.split(" "))]),
+);
 
 export function foldSearchText(value) {
   return String(value || "")
@@ -24,26 +23,26 @@ export function queryTerms(value, language) {
   return (
     foldSearchText(value)
       .match(/[\p{L}\p{N}]+/gu)
-      ?.filter((word) => word.length > 1 && !STOPWORDS[language].has(word)) ||
+      ?.filter((word) => word.length > 1 && !STOPWORDS[language]?.has(word)) ||
     []
   );
 }
 
 /** Build once in the parsing worker; this compact record list stays in memory. */
 export function buildSearchIndex(book) {
-  const language = book.language === "es" ? "es" : "en";
   return (book.chapters || []).flatMap((chapter, chapterIndex) =>
     (chapter.sentences || []).map((text, sentenceIndex) => ({
       chapter: chapterIndex,
       sentence: sentenceIndex,
-      tokens: queryTerms(text, language),
+      tokens: queryTerms(text, book.language),
     })),
   );
 }
 
 export function searchBook(book, query, chapterFilter = "") {
-  const language = book.language === "es" ? "es" : "en";
-  const terms = [...new Set(queryTerms(String(query).slice(0, 500), language))];
+  const terms = [
+    ...new Set(queryTerms(String(query).slice(0, 500), book.language)),
+  ];
   if (!terms.length) return [];
   const index = book.searchIndex || buildSearchIndex(book);
   return index

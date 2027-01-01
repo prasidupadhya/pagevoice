@@ -57,9 +57,10 @@ PageVoice tries to do both in one place, without sending the document anywhere.
   browser and is fetched automatically the first time it is needed.
 - Read with contents, bookmarks, search within the book, focus mode, and a choice of
   theme, typeface, text size and line width.
-- Listen with twelve voices that run on your device: nine in English (US and UK) and
-  three in Spanish. Speed from 0.5× to 2×, a sleep timer, and the sentence being spoken
-  is highlighted.
+- Listen with 28 voices that run on your device, in English, Spanish, French, German,
+  Italian and Portuguese. Speed from 0.5× to 3×, a sleep timer, and the sentence being
+  spoken is highlighted.
+- Teach a voice how to say a name, and save a section or the whole book as MP3.
 - Search the whole book by keyword. Each result shows its section and sentence.
 - Keep a library in the browser, with reading progress, and back it up or restore it
   as a ZIP file.
@@ -102,18 +103,18 @@ What this does not guarantee:
 
 ## Limitations
 
-- **Open beta.** The browser tests, including narration in both languages and
+- **Open beta.** The browser tests, including narration in English and Spanish and
   offline use, pass in Chromium and in WebKit, the engine of Safari. In Firefox, two
   offline checks need the network simulation the test tool lacks there; they were run
   separately and pass. Phones and tablets have not been tested.
-- **First listen needs a connection.** The voice is fetched once (about 72 MB for
-  English, 111 to 127 MB for Spanish), then narration works offline.
+- **First listen needs a connection.** The voice is fetched once (about 73 MB for
+  English, 53 MB for another language), then narration works offline.
 - **Speed.** Narration runs on your processor. Recent computers narrate faster than
-  playback; slower devices pause to prepare. Starting after more sentences, in
-  **Voice & cast**, helps.
+  playback. A slower device prepares half a minute first, and may still pause.
 - **Accuracy.** Language detection, OCR, dialogue attribution and section detection
   can be wrong. The app shows these results so you can correct them.
-- **Languages.** Narration is set up for English and Spanish text.
+- **Languages.** Narration reads English, Spanish, French, German, Italian and
+  Portuguese. Books in other languages can be read on the page.
 - **Storage.** Books live in one browser on one device. There is no sync and no
   sharing. Export a backup to move your library.
 - A backup is a ZIP file of plain data: `library.json`, your original books, covers and
@@ -170,12 +171,18 @@ vercel.json               Static hosting configuration for the website
 
 **Listening**
 
-- English: Hadley (default), Harper, Everly, Easton, Trevor, Bryony, Imogen, Hugh and
-  Edwin. Spanish: Dora (default), Alex and Sharvard. Each has a sample to play, each
-  book keeps its own choice, and characters can get their own voices.
-  [How they were chosen](docs/voices.md).
+- Nine voices in English, four each in Spanish, German, Italian and Portuguese, and
+  three in French. Each has a sample to play, each book keeps its own choice, and
+  characters can get their own voices. [How they were chosen](docs/voices.md).
+- Starts after the first sentence, and reads section titles and the pauses between
+  paragraphs
+- Pronunciations for names and words, for each book
+- Save a section or the whole book as MP3 with chapter tags and the cover, encoded on
+  the device
 - The sentence being spoken is highlighted and scrolled into view
-- Play/pause, previous/next sentence, playback speed 0.5–2×, sleep timer, media keys
+- Play/pause, previous/next sentence, playback speed 0.5–3×, sleep timer (minutes, or
+  the end of the section), media keys, time left
+- The voice goes on while the library is open
 - The whole book on one line: every section, the listening position, and the audio that
   is ready
 - Audio is prepared ahead of the listening position
@@ -208,8 +215,8 @@ vercel.json               Static hosting configuration for the website
 | PDF with a text layer | Sections from bookmarks and headings. Two-column pages are read one column at a time. Repeated headers, footers, page numbers and sideways margin text are removed and listed as review notes. |
 | Scanned PDF | Read with Tesseract OCR (English + Spanish), fetched automatically the first time. Multi-column or damaged scans may not be reconstructed well. |
 
-Files up to 100 MB. Language (English or Spanish) is detected automatically and can be
-corrected in **Voice & cast**. Other languages are not supported for narration.
+Files up to 100 MB. The language is detected automatically and can be corrected in
+**Voice & cast**. Languages without a voice can be read, but not listened to.
 
 ## Architecture
 
@@ -226,14 +233,14 @@ web/
   src/browser/        Parsing (pdf.js, xmldom), sentences, language detection,
                       section analysis, keyword search
   src/offline/        Storage, model assets, voice engine, playback, workers
-  src/offline/tts/    Phonon, Kokoro and Piper voices; eSpeak NG phonemizer; text rules
+  src/offline/tts/    Phonon and Kitten voices; eSpeak NG phonemizer; text rules
   src/styles/         Design tokens shared by the app and the introduction page
 ```
 
 - **React 19 + Vite 8.** The reader route is code-split; the startup bundle holds the
   library and shell only.
-- **Narration.** `engine.worker` runs Phonon (its own WebAssembly runtime), or Kokoro and
-  Piper (ONNX Runtime Web with the eSpeak NG phonemizer), one sentence at a time. Each
+- **Narration.** `engine.worker` runs Phonon (its own WebAssembly runtime), or Kitten TTS
+  (ONNX Runtime Web with the eSpeak NG phonemizer), one sentence at a time. Each
   sentence is stored as a WAV file.
 - **Web Workers** do the heavy local work: `reader.worker` (parsing, OCR, analysis,
   search index), `engine.worker` (narration) and `search.worker`.
@@ -267,9 +274,9 @@ scanned PDF. There is no separate download step. Sizes are decimal MB for a cold
 
 | Model | First fetch | License / limitation |
 | --- | ---: | --- |
-| English voices (Phonon 31M) | 72 MB | Apache-2.0 |
-| Spanish voices Dora and Alex (Kokoro 82M) | 127 MB | Apache-2.0; GPL-3.0 phonemizer |
-| Spanish voice Sharvard (Piper) | 111 MB | MIT weights, CC BY 3.0 speech data; GPL-3.0 phonemizer |
+| English voices (Phonon 31M) | 73 MB | Apache-2.0 |
+| Voices for one other language (Kitten TTS 2 Nano) | 53 MB | Apache-2.0; GPL-3.0 phonemizer |
+| Each further language | 19 MB | Apache-2.0 |
 | English + Spanish OCR | 25 MB | Apache-2.0. Needed only for scanned PDFs |
 
 Full credits and licenses are in **Privacy & credits** in the app,
@@ -310,7 +317,7 @@ The build copies pinned runtimes into static files and does not download model w
 `vercel.json` deploys the build from the repository root (Node 22, install
 `npm ci --prefix web`, build `npm --prefix web run build`, output `web/dist`). It sets security
 headers (CSP, HSTS, `nosniff`, frame denial, permissions policy, and the isolation that
-lets the Spanish voices use several threads), long-term caching
+lets the voices use several threads), long-term caching
 for hashed assets, revalidation for HTML and the service worker, and serves
 `404.html` for unknown paths.
 

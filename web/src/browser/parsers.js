@@ -1,7 +1,7 @@
 import JSZip from "jszip";
 import { DOMParser } from "@xmldom/xmldom";
 import { splitSentences } from "./sentences";
-import { detectLanguage } from "./languages";
+import { SECTION, detectLanguage } from "./languages";
 
 const MAX_FILE_BYTES = 100 * 1024 * 1024;
 const MAX_ENTRIES = 50_000;
@@ -982,7 +982,7 @@ async function parsePdf(
 
 /** Sections without a heading still need a name in the contents list. */
 function nameSections(book) {
-  const word = book.language === "es" ? "Sección" : "Section";
+  const word = SECTION[book.language] || SECTION.en;
   for (const [index, chapter] of book.chapters.entries())
     chapter.title ||= `${word} ${index + 1}`;
   return book;

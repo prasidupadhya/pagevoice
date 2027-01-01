@@ -2,6 +2,7 @@ import { rowId, rowsOf, rowById, sentenceCount, hashText } from "./library";
 import { NARRATION, modelFor } from "./engines";
 import { encodeWav, speechParts } from "./audio";
 import { secondsOf } from "./format";
+import { SECTION } from "../browser/languages";
 export function preparationOrder(book, chapter = 0, sentence = 0) {
   const all = rowsOf(book),
     position = all.findIndex(
@@ -16,12 +17,14 @@ export function effectiveVoice(book, row) {
     book.settings.voice
   );
 }
+const NUMBERED = new RegExp(
+  `^(?:${Object.values(SECTION).join("|")}) \\d+$`,
+  "u",
+);
 /** The section's title is read before its first sentence, unless it is only a
  * number the app gave it. */
 const titleOf = (book, { sentence, title }) =>
-  sentence === 0 &&
-  /[\p{L}\p{N}]/u.test(title) &&
-  !/^(?:Section|Sección) \d+$/u.test(title)
+  sentence === 0 && /[\p{L}\p{N}]/u.test(title) && !NUMBERED.test(title)
     ? title.replace(/(?<![.!?…])$/u, ".")
     : undefined;
 /** Seconds of silence after a sentence: a breath between paragraphs, and longer

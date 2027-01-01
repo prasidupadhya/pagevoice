@@ -1,5 +1,5 @@
 import models from "../model-assets.json";
-// ONNX Runtime on WebAssembly, shared by the Kokoro and Piper voices.
+// ONNX Runtime on WebAssembly, for the Kitten voices.
 let ready;
 export function runtime() {
   ready ||= import("onnxruntime-web/wasm").then((ort) => {

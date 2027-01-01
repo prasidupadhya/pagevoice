@@ -9,8 +9,7 @@ guardInferenceFetch();
 const adapters = new Map();
 const ENGINES = {
   phonon: () => import("./tts/phonon"),
-  kokoro: () => import("./tts/kokoro"),
-  piper: () => import("./tts/piper"),
+  kitten: () => import("./tts/kitten"),
 };
 let pending = Promise.resolve();
 self.onmessage = (event) => {

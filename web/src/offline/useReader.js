@@ -17,7 +17,7 @@ import { analyzeSections } from "../browser/analysis";
 import { shiftParagraphs } from "../browser/paragraphs";
 import { downloadBlob, errorCode, fileName } from "./format";
 import { loadZip } from "./backup";
-import { voicesFor } from "./voices";
+import { SAMPLES, voicesFor } from "./voices";
 
 export function useReader() {
   const [books, setBooks] = useState([]),
@@ -306,7 +306,6 @@ export function useReader() {
     if (place) await listen(id, place.chapter, place.sentence);
   }
   async function changeLanguage(id, language) {
-    if (!["en", "es"].includes(language)) throw Error("unsupportedLanguage");
     refs.current.queue.stop(id);
     stopPlayback();
     const book = refs.current.store.get(id);
@@ -365,7 +364,8 @@ export function useReader() {
   async function warm(id) {
     const { assets, queue, store } = refs.current,
       book = store.get(id);
-    if (narrationVoice(book) !== book.settings.voice) return;
+    if (!book.settings.voice || narrationVoice(book) !== book.settings.voice)
+      return;
     for (const model of modelsFor(book))
       if (!(await assets.status(model)).ready) return;
     const { chapter, sentence } = store.get(id)?.position || {};
@@ -390,9 +390,7 @@ export function useReader() {
     book,
     voice = narrationVoice(book),
     onProgress,
-    text = book.language === "es"
-      ? "Una habitación tranquila, un libro abierto y una voz que te acompaña."
-      : "A quiet room, an open book, and a voice that keeps you company.",
+    text = SAMPLES[book.language],
   ) {
     showError(null);
     if (!voice) throw Error("noVoicesForLanguage");

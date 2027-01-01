@@ -36,30 +36,23 @@ const definitions = {
       ),
     ],
   ],
-  // Kokoro and Piper read Spanish.
-  kokoro: [
-    [
-      "onnx-community/Kokoro-82M-v1.0-ONNX",
-      "1939ad2a8e416c0acfeecc08a694d14ef25f2231",
-      {
-        "tokenizer.json": "tokenizer.json",
-        "model_quantized.onnx": "onnx/model_quantized.onnx",
-        "ef_dora.bin": "voices/ef_dora.bin",
-        "em_alex.bin": "voices/em_alex.bin",
-      },
-    ],
-  ],
-  sharvard: [
-    [
-      "rhasspy/piper-voices",
-      "c10ece1aade47bb51c153c893d14e5bf8e5b7117",
-      {
-        "sharvard.onnx": "es/es_ES/sharvard/medium/es_ES-sharvard-medium.onnx",
-        "sharvard.onnx.json":
-          "es/es_ES/sharvard/medium/es_ES-sharvard-medium.onnx.json",
-      },
-    ],
-  ],
+  // Kitten TTS 2 Nano reads the other languages, with a model for each.
+  ...Object.fromEntries(
+    ["es", "fr", "de", "it", "pt"].map((language) => [
+      `kitten-${language}`,
+      [
+        [
+          "KittenML/kitten-tts-2-nano",
+          "0843ae614780b04e4260c91b601e374c4b81250d",
+          {
+            "vocab.json": "vocab.json",
+            [`${language}.onnx`]: `kitten_tts_2_nano_${language}.onnx`,
+            [`${language}.npz`]: `voices_${language}.npz`,
+          },
+        ],
+      ],
+    ]),
+  ),
 };
 const manifest = {};
 for (const [name, sources] of Object.entries(definitions)) {
