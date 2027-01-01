@@ -1,5 +1,6 @@
 @import "@fontsource-variable/atkinson-hyperlegible-next/wght.css";
 @import "@fontsource-variable/hanken-grotesk/wght.css";
+@import "@fontsource-variable/noto-serif-devanagari/wght.css";
 @import "@fontsource-variable/source-serif-4/opsz.css";
 
 /*
@@ -7,11 +8,12 @@
  * voice is (the sentence being read, the play button, the place in the book)
  * and nothing else. Source Serif sets the book's words and Hanken Grotesk the
  * app's; Atkinson Hyperlegible, drawn for readers with low vision, can replace
- * the book's. Themes only change these colours.
+ * the book's. Noto Serif sets Hindi and Nepali. Themes only change these colours.
  */
 :root {
   --sans: "Hanken Grotesk Variable", system-ui, sans-serif;
-  --serif: "Source Serif 4 Variable", Georgia, serif;
+  --serif:
+    "Source Serif 4 Variable", "Noto Serif Devanagari Variable", Georgia, serif;
   --legible: "Atkinson Hyperlegible Next Variable", system-ui, sans-serif;
 
   --text-sm: 0.9375rem;

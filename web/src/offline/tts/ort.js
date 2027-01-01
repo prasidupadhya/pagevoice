@@ -1,5 +1,4 @@
-import models from "../model-assets.json";
-// ONNX Runtime on WebAssembly, for the Kitten voices.
+// ONNX Runtime on WebAssembly, for the Kitten and Juneli voices.
 let ready;
 export function runtime() {
   ready ||= import("onnxruntime-web/wasm").then((ort) => {
@@ -13,13 +12,13 @@ export function runtime() {
   });
   return ready;
 }
-/** A cached voice file of a model, found by the end of its path. */
-export const voiceFile = (model, path) =>
-  fetch(models[model].assets.find((a) => a.path.endsWith(path)).url);
-export async function openModel(model, path) {
+/** One of a model's cached files, found by the end of its address. */
+export const voiceFile = (files, end) =>
+  fetch(files.find((file) => file.url.endsWith(end)).url);
+export async function openModel(files, end) {
   const ort = await runtime();
   return ort.InferenceSession.create(
-    new Uint8Array(await (await voiceFile(model, path)).arrayBuffer()),
+    new Uint8Array(await (await voiceFile(files, end)).arrayBuffer()),
     { executionProviders: ["wasm"] },
   );
 }

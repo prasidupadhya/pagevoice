@@ -71,6 +71,26 @@ const FRONT = new Set([
   "sumário",
   "sobre o autor",
   "sobre a autora",
+  "предисловие",
+  "введение",
+  "пролог",
+  "от автора",
+  "об авторе",
+  "благодарности",
+  "посвящение",
+  "содержание",
+  "оглавление",
+  "विषय-सूची",
+  "लेखक के बारे में",
+  "भूमिका",
+  "प्रस्तावना",
+  "प्राक्कथन",
+  "दुई शब्द",
+  "लेखकको भनाइ",
+  "आभार",
+  "समर्पण",
+  "विषयसूची",
+  "विषय सूची",
 ]);
 const BACK = new Set([
   "index",
@@ -113,10 +133,28 @@ const BACK = new Set([
   "posfácio",
   "referências",
   "glossário",
+  "эпилог",
+  "послесловие",
+  "примечания",
+  "приложение",
+  "библиография",
+  "список литературы",
+  "глоссарий",
+  "указатель",
+  "संदर्भ",
+  "शब्दावली",
+  "परिशिष्ट",
+  "उपसंहार",
+  "सन्दर्भ",
+  "सन्दर्भसूची",
+  "शब्दार्थ",
+  "अनुक्रमणिका",
 ]);
-// Folded words, so without accents. German also writes "Erstes Kapitel".
-const CHAPTER = "chapter|capitulo|chapitre|kapitel|capitolo";
-const PART = "part|parte|partie|teil";
+// Folded words, so without accents. German also writes "Erstes Kapitel", and
+// so do Russian, Hindi and Nepali. \b knows only the Latin letters.
+const CHAPTER = "chapter|capitulo|chapitre|kapitel|capitolo|глава|अध्याय|परिच्छेद";
+const PART = "part|parte|partie|teil|часть|भाग|खंड|खण्ड";
+const END = "(?![\\p{L}\\p{M}\\p{N}])";
 
 function fold(value) {
   return String(value || "")
@@ -147,7 +185,7 @@ function titleKind(title) {
   if (startsWithKeyword(BACK)) return "back_matter";
   if (
     new RegExp(
-      `^(?:${CHAPTER}|${PART})\\s+\\S|^\\S+ (?:kapitel|teil)\\b`,
+      `^(?:${CHAPTER}|${PART})\\s+\\S|^\\S+ (?:kapitel|teil|глава|часть|अध्याय|परिच्छेद|भाग|खंड|खण्ड)${END}`,
       "u",
     ).test(value)
   )
@@ -161,7 +199,7 @@ export function analyzeSections(book) {
   const normalizedTitles = chapters.map((chapter) => fold(chapter.title));
   const firstExplicitChapter = chapters.findIndex((chapter) =>
     new RegExp(
-      `^(?:${CHAPTER}) (?:1|i|one|uno|primero|premier|un|eins|primo|um|primeiro)\\b|^erstes kapitel`,
+      `^(?:${CHAPTER}) (?:1|i|one|uno|primero|premier|un|eins|primo|um|primeiro|первая|१|एक)${END}|^(?:erstes kapitel|первая глава|(?:पहला|पहिलो) (?:अध्याय|परिच्छेद))`,
       "u",
     ).test(fold(chapter.title)),
   );
@@ -247,9 +285,10 @@ export function analyzeSections(book) {
       wordCount: words,
       flags,
       subkind:
-        new RegExp(`^(?:${PART})\\s+\\S|^\\S+ teil\\b`, "u").test(
-          fold(title),
-        ) && kind === "chapter"
+        new RegExp(
+          `^(?:${PART})\\s+\\S|^\\S+ (?:teil|часть|भाग|खंड|खण्ड)${END}`,
+          "u",
+        ).test(fold(title)) && kind === "chapter"
           ? "part_divider"
           : null,
       review:

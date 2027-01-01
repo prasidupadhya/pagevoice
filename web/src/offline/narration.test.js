@@ -65,6 +65,9 @@ it("offers on-device voices for every book language, each with pinned files", ()
     "kitten-de",
     "kitten-it",
     "kitten-pt",
+    "kitten-ru",
+    "kitten-hi",
+    "juneli",
     "ocr",
   ]);
 });

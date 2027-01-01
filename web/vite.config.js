@@ -16,8 +16,8 @@ export const browserPolicy = () =>
     "base-uri 'self'",
     "form-action 'self'",
   ].join("; ");
-// A cross-origin isolated page may use threads, which the Spanish voices need to
-// keep up with playback. vercel.json sends the same headers.
+// A cross-origin isolated page may use threads, which the voices outside
+// English need to keep up with playback. vercel.json sends the same headers.
 const isolation = {
   "Cross-Origin-Opener-Policy": "same-origin",
   "Cross-Origin-Embedder-Policy": "require-corp",
@@ -66,11 +66,11 @@ export default defineConfig(({ command }) => ({
           "**/*.{js,mjs,css,html,svg,woff2,json,png,jpg,webmanifest,txt,xml}",
           "assets/mp3-*.wasm",
         ],
-        // English and Spanish need the Latin fonts only.
+        // Fonts for other alphabets are kept the first time a page needs them.
         // The introduction page comes from the network, so it is never out of date.
         globIgnores: [
           "runtime/**",
-          "**/*-{cyrillic,greek,vietnamese}*",
+          "**/*-{cyrillic,devanagari,greek,vietnamese}*",
           "index.html",
           "og-image.png",
           "screenshots/**",
@@ -83,6 +83,16 @@ export default defineConfig(({ command }) => ({
         navigateFallbackAllowlist: [/^\/app(?:\/|$)/],
         cleanupOutdatedCaches: true,
         runtimeCaching: [
+          {
+            urlPattern: ({ url }) =>
+              url.origin === self.location.origin &&
+              /^\/assets\/.+\.woff2$/u.test(url.pathname),
+            handler: "CacheFirst",
+            options: {
+              cacheName: "pagevoice-fonts",
+              expiration: { maxEntries: 24 },
+            },
+          },
           {
             urlPattern: ({ url, request }) =>
               request.mode === "navigate" && url.pathname === "/",

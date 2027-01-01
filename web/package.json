@@ -21,6 +21,7 @@
     "@diffusionstudio/piper-wasm": "1.0.0",
     "@fontsource-variable/atkinson-hyperlegible-next": "6.0.1",
     "@fontsource-variable/hanken-grotesk": "6.0.2",
+    "@fontsource-variable/noto-serif-devanagari": "6.0.1",
     "@fontsource-variable/source-serif-4": "6.0.3",
     "@tanstack/react-virtual": "3.15.7",
     "@xmldom/xmldom": "0.9.12",

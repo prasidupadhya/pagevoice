@@ -65,6 +65,28 @@
       "sha256": "b777cd107a91d2bcc6a1ea46f2c26a662a7407394fe84589198aeaa83dd7a9d6"
     }
   ],
+  "juneli": [
+    {
+      "url": "/runtime/juneli/letters.onnx",
+      "size": 8746605,
+      "sha256": "01538983b099b20606740d595c633b7e9ec6f0c369ec4259f578f52b3d552ebc"
+    },
+    {
+      "url": "/runtime/juneli/step.onnx",
+      "size": 14796910,
+      "sha256": "84153a7567cf92f63406f5048e2e6d0eaba66c3f2ecec2d3035dbcbca02506df"
+    },
+    {
+      "url": "/runtime/juneli/wave.onnx",
+      "size": 8214974,
+      "sha256": "57ef22da0f97d9cba47039ecdf4ea31649c478e68da9d540cd4b1dceddb2fdc3"
+    },
+    {
+      "url": "/runtime/juneli/words.tsv",
+      "size": 440235,
+      "sha256": "5477a2b2bf3ebcc7f6f0f0c0735f2308cb30d13e073d14823110566558e0a769"
+    }
+  ],
   "phonon": [
     {
       "url": "/runtime/phonon/phonon_tts.js",

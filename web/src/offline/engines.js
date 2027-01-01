@@ -1,6 +1,6 @@
-// Narration runs on this device in a Web Worker: Phonon reads English, and
-// Kitten TTS reads every other language. No text leaves the browser; the only network requests
-// are the fixed voice files, fetched once and checked against pinned hashes.
+// Narration runs on this device in a Web Worker: Phonon reads English, Juneli
+// reads Nepali, and Kitten TTS reads every other language. No text leaves the
+// browser; the only network requests are the fixed voice files, fetched once and checked against pinned hashes.
 export const NARRATION = "local";
 
 const voice = (id, name, locale, gender, engine, model = engine) => ({
@@ -51,6 +51,16 @@ export const VOICES = [
   kitten("Juliana", "pt-BR", "female"),
   kitten("Caio", "pt-BR", "male"),
   kitten("Gustavo", "pt-BR", "male"),
+  kitten("Olga", "ru-RU", "female"),
+  kitten("Alexei", "ru-RU", "male"),
+  kitten("Tatiana", "ru-RU", "female"),
+  kitten("Sergei", "ru-RU", "male"),
+  kitten("Ananya", "hi-IN", "female"),
+  kitten("Vikram", "hi-IN", "male"),
+  kitten("Priya", "hi-IN", "female"),
+  kitten("Arjun", "hi-IN", "male"),
+  voice("juneli", "Juneli", "ne-NP", "female", "juneli"),
+  voice("sagar", "Sagar", "ne-NP", "male", "juneli"),
 ];
 // Voices that were replaced, and the closest one that reads now. Saved books
 // and [voice:…] marks may still name them.

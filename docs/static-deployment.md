@@ -20,7 +20,7 @@ blob media and workers, WebAssembly, and the hosts the pinned voice and text-rec
 files come from. Fonts are self-hosted. Camera and microphone are disabled.
 
 `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy:
-require-corp` make the page cross-origin isolated, which lets the Kitten voices use
+require-corp` make the page cross-origin isolated, which lets the voices outside English use
 several threads (about three times faster). Without them narration still works, on one
 thread. Anything embedded from another site must send CORS or CORP headers.
 
