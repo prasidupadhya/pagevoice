@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { spokenEnglish, spokenSpanish } from "./spoken";
+import { pronounced, spokenEnglish, spokenSpanish } from "./spoken";
 import { kokoroPhonemes } from "./kokoro";
 import { plausible } from "./phonon";
 
@@ -48,6 +48,20 @@ it("reads Spanish abbreviations and grouped digits as words", () => {
   expect(spokenSpanish("Leyó la carta tres veces.")).toBe(
     "Leyó la carta tres veces.",
   );
+});
+
+it("says whole words the way the reader wrote them", () => {
+  const say = [
+    ["hermione", "Her-my-oh-nee"],
+    ["Dr. No", "Doctor $& No"],
+  ];
+  expect(pronounced("Hermione’s cat saw HERMIONE. Dr. No left.", say)).toBe(
+    "Her-my-oh-nee’s cat saw Her-my-oh-nee. Doctor $& No left.",
+  );
+  expect(pronounced("Hermiones and Dr. Nolan.", say)).toBe(
+    "Hermiones and Dr. Nolan.",
+  );
+  expect(pronounced("El niño.", [["ni", "no"]])).toBe("El niño.");
 });
 
 it("writes eSpeak affricates in Kokoro's alphabet", () => {

@@ -1,4 +1,4 @@
-import { readyRun } from "./render";
+import { readyToPlay } from "./render";
 import { rowAt, rowAfter } from "./library";
 // A media element per sentence keeps the source highlight aligned with the file
 // that is actually playing. Preparation and playback have independent lifecycles.
@@ -6,14 +6,21 @@ export class AudioPlayer {
   constructor({
     store,
     onState = () => {},
+    onNeed = () => {},
     audioFactory = () => new Audio(),
   } = {}) {
     this.store = store;
     this.onState = onState;
+    // Called with the sentence to make audio from.
+    this.onNeed = onNeed;
     this.audio = audioFactory();
     this.generation = 0;
     this.rate = 1;
-    this.audio.onended = () => this.next();
+    this.audio.onended = () => this.next(1, true);
+    // The system paused it: a phone call, or headphones that were unplugged.
+    this.audio.onpause = () => {
+      if (this.state?.status === "playing" && !this.audio.ended) this.pause();
+    };
     this.audio.onerror = () => this.emit("error", "invalidAudio");
     this.audio.ontimeupdate = () =>
       this.onState(
@@ -33,26 +40,34 @@ export class AudioPlayer {
       bookId: this.bookId,
       row: this.row,
       target: this.target,
+      lead: this.lead,
+      time: this.url ? this.audio.currentTime : 0,
       sleepMinutes: this.sleepMinutes || 0,
     };
+    if (navigator.mediaSession)
+      navigator.mediaSession.playbackState =
+        { idle: "none", paused: "paused", finished: "paused" }[status] ||
+        "playing";
     this.onState(this.state);
   }
-  async start(id, chapter, sentence, { wait = true } = {}) {
+  /** Waits for a sentence to be made, and asks for it. */
+  wait(chapter, sentence) {
+    this.target = { chapter, sentence };
+    this.emit("buffering");
+    this.audio.pause();
+    this.onNeed(this.bookId, this.target);
+  }
+  async start(id, chapter, sentence) {
     this.stop();
     this.bookId = id;
     this.target = { chapter, sentence };
-    this.wait = wait;
     this.generation++;
     const book = this.store.get(id);
     if (!book || book.deletedAt) return;
-    if (wait) {
-      const run = readyRun(book, chapter, sentence);
-      if (run.count < run.required) {
-        this.emit("buffering");
-        return;
-      }
-    }
-    await this.playRow(chapter, sentence);
+    if (readyToPlay(book, chapter, sentence, this.rate)) {
+      this.onNeed(id, this.target);
+      await this.playRow(chapter, sentence);
+    } else this.wait(chapter, sentence);
   }
   /** Plays a voice sample in place of the book: one media element cannot play
    * both. A sample still being made is dropped when anything else happens. */
@@ -81,8 +96,9 @@ export class AudioPlayer {
       this.stop();
       return;
     }
-    const run = readyRun(book, this.target.chapter, this.target.sentence);
-    if (run.count >= run.required) {
+    if (
+      readyToPlay(book, this.target.chapter, this.target.sentence, this.rate)
+    ) {
       this.notifying = true;
       try {
         await this.playRow(this.target.chapter, this.target.sentence);
@@ -106,8 +122,7 @@ export class AudioPlayer {
     if (!blob) {
       // Resuming must wait for this sentence, not replay the previous one.
       this.releaseURL();
-      this.target = { chapter, sentence };
-      this.emit("buffering");
+      this.wait(chapter, sentence);
       return;
     }
     this.releaseURL();
@@ -115,6 +130,7 @@ export class AudioPlayer {
     this.audio.src = this.url;
     this.audio.playbackRate = this.rate;
     this.row = row;
+    this.lead = prepared.lead || 0;
     await this.store.update(book.id, { position: { chapter, sentence } });
     if (generation !== this.generation) return;
     this.emit("starting");
@@ -126,7 +142,8 @@ export class AudioPlayer {
     }
     this.mediaSession(book);
   }
-  async next(delta = 1) {
+  /** Goes to another sentence. `ended` is true when the voice got there itself. */
+  async next(delta = 1, ended = false) {
     const book = this.store.get(this.bookId);
     if (!book || book.deletedAt) return;
     const row = this.row
@@ -136,7 +153,20 @@ export class AudioPlayer {
       this.emit("finished");
       return;
     }
-    this.audio.pause();
+    if (
+      ended &&
+      this.sleepMinutes === "section" &&
+      row.chapter !== this.row.chapter
+    ) {
+      // Play goes on from the section that comes next.
+      this.sleepMinutes = 0;
+      this.releaseURL();
+      this.row = row;
+      this.target = { chapter: row.chapter, sentence: row.sentence };
+      await this.store.update(book.id, { position: this.target });
+      this.emit("paused");
+      return;
+    }
     await this.playRow(row.chapter, row.sentence);
   }
   pause() {
@@ -148,13 +178,10 @@ export class AudioPlayer {
     if (!this.url || !this.row) {
       const book = this.store.get(this.bookId);
       if (!book || book.deletedAt) return;
-      const target = this.target || book.position;
-      const run = readyRun(book, target.chapter, target.sentence);
-      if (run.count < run.required) {
-        this.emit("buffering");
-        return;
-      }
-      return this.playRow(target.chapter, target.sentence);
+      const { chapter, sentence } = this.target || book.position;
+      return readyToPlay(book, chapter, sentence, this.rate)
+        ? this.playRow(chapter, sentence)
+        : this.wait(chapter, sentence);
     }
     const generation = this.generation;
     try {
@@ -165,7 +192,7 @@ export class AudioPlayer {
     }
   }
   setRate(rate) {
-    this.rate = Math.min(2, Math.max(0.5, rate));
+    this.rate = Math.min(3, Math.max(0.5, rate));
     this.audio.playbackRate = this.rate;
   }
   seek(seconds) {
@@ -174,12 +201,12 @@ export class AudioPlayer {
       Math.min(this.audio.duration || 0, this.audio.currentTime + seconds),
     );
   }
-  /** Pauses after `minutes`; 0 turns the timer off. Starting another
-   * sentence or book keeps the timer running. */
+  /** Pauses after `minutes`, or at the end of the "section"; 0 turns the timer
+   * off. Starting another sentence or book keeps the timer running. */
   sleep(minutes) {
     clearTimeout(this.sleepTimer);
     this.sleepMinutes = minutes;
-    if (minutes)
+    if (minutes > 0)
       this.sleepTimer = setTimeout(() => {
         this.sleepMinutes = 0;
         this.pause();
@@ -207,6 +234,7 @@ export class AudioPlayer {
         title: book.title,
         artist: book.author,
         album: this.row?.title,
+        artwork: book.coverBlob ? [{ src: this.store.coverURL(book) }] : [],
       });
     for (const [name, fn] of Object.entries({
       play: () => this.resume(),

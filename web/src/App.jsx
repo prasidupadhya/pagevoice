@@ -10,6 +10,8 @@ import {
   AlertCircle,
   FileUp,
   LoaderCircle,
+  Pause,
+  Play,
 } from "lucide-react";
 import en from "./locales/en";
 import es from "./locales/es";
@@ -19,7 +21,7 @@ import Shelf from "./ui/Shelf";
 import ShelfSkeleton from "./ui/ShelfSkeleton";
 import Modal from "./ui/Modal";
 import DisplayMenu from "./ui/DisplayMenu";
-import { FONTS, TEXT_SIZES, THEMES, WIDTHS } from "./ui/prefs";
+import { FONTS, RATES, TEXT_SIZES, THEMES, WIDTHS } from "./ui/prefs";
 const Reader = lazy(() => import("./ui/Reader"));
 const THEME_COLORS = { dark: "#141518", light: "#fdfdfb", sepia: "#f5ecdb" };
 const DEFAULT_PREFS = {
@@ -36,7 +38,7 @@ const validPref = {
   font: (v) => FONTS.includes(v),
   textSize: (v) => TEXT_SIZES.includes(v),
   width: (v) => WIDTHS.includes(v),
-  rate: (v) => typeof v === "number" && v >= 0.5 && v <= 2,
+  rate: (v) => RATES.includes(v),
 };
 
 export default function App() {
@@ -154,7 +156,7 @@ export default function App() {
     if (needsText)
       api.load(selected).catch((e) => {
         api.setError(errorCode(e));
-        setSelected(null);
+        closeBook();
       });
   }, [needsText, selected]);
   const perform = async (fn) => {
@@ -171,12 +173,41 @@ export default function App() {
     await perform(fn);
     setBackupTask(null);
   };
+  // The open book is in the address, so Back leads to the library and a reload
+  // opens the same book.
   const openBook = (id) => {
+    history.pushState({ opened: true }, "", `#book=${id}`);
+    showBook(id);
+  };
+  const showBook = (id) => {
     setSelected(id);
     setToast(null);
     api.setError(null);
     api.update(id, { lastOpened: Date.now() }).catch(() => {});
   };
+  const closeBook = () => {
+    if (history.state?.opened) history.back();
+    else {
+      history.replaceState(null, "", location.pathname);
+      setSelected(null);
+    }
+  };
+  const followAddress = () => {
+    const id = location.hash.match(/^#book=(.+)$/u)?.[1];
+    if (id && id !== selected && api.books.some((b) => b.id === id))
+      showBook(id);
+    else if (!location.hash) setSelected(null);
+  };
+  useEffect(() => {
+    if (!api.loading) followAddress();
+  }, [api.loading]);
+  useEffect(() => {
+    window.addEventListener("popstate", followAddress);
+    return () => window.removeEventListener("popstate", followAddress);
+  });
+  useEffect(() => {
+    document.title = `${book?.title || t("library")} · PageVoice`;
+  }, [book?.title, prefs.locale]);
   const addFiles = async (files) => {
     setUploadOpen(false);
     const added = await api.upload(Array.from(files), keep);
@@ -213,6 +244,11 @@ export default function App() {
         ? t("readingPage", progress)
         : t(progress.stage);
   const knownError = api.error && en[api.error];
+  // The voice goes on while the library is open.
+  const heard = !book && api.books.find((b) => b.id === api.playback.bookId),
+    speaking = ["playing", "starting", "buffering"].includes(
+      api.playback.status,
+    );
   const display = <DisplayMenu prefs={prefs} setPref={setPref} t={t} />;
   const opening = (
     <div className="page-loading" aria-busy="true">
@@ -372,7 +408,7 @@ export default function App() {
                 setPref={setPref}
                 focus={focus}
                 setFocus={setFocus}
-                onBack={() => setSelected(null)}
+                onBack={closeBook}
                 display={display}
                 toast={notify}
               />
@@ -480,6 +516,28 @@ export default function App() {
           </main>
         )}
       </div>
+      {heard &&
+        ["playing", "starting", "buffering", "paused"].includes(
+          api.playback.status,
+        ) && (
+          <section className="mini-player" aria-label={t("audioPlayer")}>
+            <button
+              className="play-button"
+              aria-label={t(speaking ? "pause" : "play")}
+              onClick={() => api.togglePlayback(heard)}
+            >
+              {speaking ? (
+                <Pause size={20} fill="currentColor" strokeWidth={0} />
+              ) : (
+                <Play size={20} fill="currentColor" strokeWidth={0} />
+              )}
+            </button>
+            <button onClick={() => openBook(heard.id)}>
+              <span className="player-title">{heard.title}</span>
+              <span className="player-sub">{api.playback.row?.title}</span>
+            </button>
+          </section>
+        )}
       {dragging && (
         <div className="drop-overlay" aria-hidden="true">
           <FileUp size={40} />
@@ -641,7 +699,7 @@ export default function App() {
                   await api.remove(id);
                   setUndo(id);
                   setDeleteBook(null);
-                  if (selected === id) setSelected(null);
+                  if (selected === id) closeBook();
                 })
               }
             >

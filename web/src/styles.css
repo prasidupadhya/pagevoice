@@ -18,6 +18,11 @@
     transform: translateY(6px);
   }
 }
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
 @keyframes slide-in {
   from {
     transform: translateX(-100%);
@@ -768,6 +773,34 @@ ol + .contents-heading {
   min-height: 0;
 }
 
+.read-panel {
+  position: relative;
+}
+/* The way back after a jump, over the end of the page. */
+.way-back {
+  position: absolute;
+  bottom: var(--space-4);
+  left: 50%;
+  z-index: 5;
+  display: flex;
+  max-width: calc(100% - 2 * var(--edge));
+  border: 1px solid var(--control-line);
+  border-radius: var(--radius);
+  background: var(--raised);
+  box-shadow: var(--shadow);
+  transform: translateX(-50%);
+  animation: fade-in 200ms var(--ease);
+}
+.way-back button {
+  min-width: 0;
+  border: 0;
+}
+.way-back button > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* ---------- The page ---------- */
 .page {
   flex: 1;
@@ -795,6 +828,10 @@ ol + .contents-heading {
   font-weight: 600;
   letter-spacing: -0.015em;
   overflow-wrap: anywhere;
+}
+.page h1 .lit {
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
 }
 .page article > header {
   display: flow-root;
@@ -1025,15 +1062,48 @@ ol + .contents-heading {
   grid-template-columns: 1fr 1fr;
   gap: var(--space-4) var(--space-5);
 }
-.add-character {
+.add-row {
   display: flex;
+  flex-wrap: wrap;
+  align-items: end;
   gap: var(--space-2);
 }
-.add-character button {
+.add-row > :is(input, label) {
+  flex: 1 1 150px;
+  width: auto;
+}
+.add-row button {
   flex-shrink: 0;
 }
 
 /* ---------- Player ---------- */
+/* On the shelf, the book that is being read aloud. */
+.mini-player {
+  position: sticky;
+  bottom: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--edge)
+    calc(var(--space-2) + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line);
+  background: var(--paper);
+}
+.mini-player .play-button {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+}
+.mini-player > button:last-child {
+  display: grid;
+  justify-items: start;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  font-weight: 400;
+  text-align: left;
+}
 .player {
   grid-area: player;
   position: relative;
@@ -1144,9 +1214,7 @@ button.play-button:hover:not(:disabled) {
 }
 .player-details {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--space-2) var(--space-5);
+  gap: var(--space-3);
   margin-top: var(--space-3);
   padding-top: var(--space-3);
   border-top: 1px solid var(--line);
@@ -1158,9 +1226,6 @@ button.play-button:hover:not(:disabled) {
   margin-bottom: var(--space-1);
   font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
-}
-.player-details .fine-print {
-  grid-column: 1 / -1;
 }
 
 /* The book as one line: a length for each section, ink where it has been read,
@@ -1342,8 +1407,7 @@ button.play-button:hover:not(:disabled) {
   .banner {
     flex-wrap: wrap;
   }
-  .search-row,
-  .player-details {
+  .search-row {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
   }
@@ -1352,6 +1416,9 @@ button.play-button:hover:not(:disabled) {
   }
   .form-grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .reader-section {
+    display: none;
   }
   .player-controls {
     gap: 0;

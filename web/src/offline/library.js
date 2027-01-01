@@ -18,7 +18,6 @@ export const defaultSettings = (language) => ({
   engine: NARRATION,
   voice: defaultVoice(language),
   cast: {},
-  buffer: 5,
 });
 /** Settings this version can narrate with, or undefined when the saved ones
  * already are. Prepared audio in a replaced voice has to be read again. */
@@ -517,7 +516,6 @@ export class LibraryStore {
     const key = `${bookId}/${row}/${signature}`;
     const record = {
       duration: details.duration,
-      rtf: details.rtf,
       key,
       bookId,
       row,
@@ -552,6 +550,7 @@ export class LibraryStore {
           key,
           signature,
           duration: details.duration,
+          lead: details.lead,
           bytes: blob.size,
           rtf: details.rtf,
         },

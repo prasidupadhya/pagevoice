@@ -1,5 +1,7 @@
 import { useState } from "react";
 import {
+  Download,
+  X,
   Play,
   Pause,
   SkipBack,
@@ -10,12 +12,12 @@ import {
   LoaderCircle,
 } from "lucide-react";
 import BookLine from "./BookLine";
-import { readyRun } from "../offline/render";
+import Modal from "./Modal";
 import { sentenceCount } from "../offline/library";
 import { voiceById } from "../offline/engines";
-import { duration, errorCode } from "../offline/format";
+import { bytes, duration, errorCode, timeText } from "../offline/format";
+import { RATES } from "./prefs";
 
-const RATES = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
 const STATUS = {
   idle: "ready",
   gesture: "tapAudio",
@@ -37,12 +39,14 @@ export default function PlayerBar({
   position,
   voiceReady,
   rate,
+  secondsLeft,
   onRate,
   onVoice,
   onSeek,
   onLocate,
 }) {
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(false),
+    [deleting, setDeleting] = useState(false);
   const { player, queue } = api.refs.current;
   const row = playback.row || position,
     section = book.chapters[row.chapter] || book.chapters[0],
@@ -56,11 +60,14 @@ export default function PlayerBar({
     voiceLoad = preparation.status === "loading" && preparation.voice;
   const statusText = () => {
     if (status !== "buffering") return t(STATUS[status] || "ready");
-    if (voiceLoad) return `${t("loadingVoice")} · ${percentOf(voiceLoad)}%`;
-    const target = playback.target || position,
-      { count, required } = readyRun(book, target.chapter, target.sentence);
-    return t("buffering", { ready: count, required });
+    return voiceLoad
+      ? `${t("loadingVoice")} · ${percentOf(voiceLoad)}%`
+      : t("preparing");
   };
+  const { saving } = api,
+    audioBytes = Object.values(book.prepared).reduce((n, a) => n + a.bytes, 0),
+    save = (chapter) =>
+      api.saveAudio(book.id, chapter).catch((e) => api.setError(errorCode(e)));
   return (
     <section
       className={`player ${expanded ? "is-expanded" : ""}`}
@@ -89,10 +96,7 @@ export default function PlayerBar({
             <span className="player-status">{statusText()}</span>
             {!waiting && (
               <span className="player-count">
-                {t("sentenceOf", {
-                  current: Math.min(row.sentence + 1, section.sentences.length),
-                  total: section.sentences.length,
-                })}
+                {t("leftInSection", { time: timeText(secondsLeft, t) })}
               </span>
             )}
           </span>
@@ -152,10 +156,13 @@ export default function PlayerBar({
             {/* The player owns the timer; it may end or be changed elsewhere. */}
             <select
               value={api.playback.sleepMinutes || 0}
-              onChange={(e) => player.sleep(Number(e.target.value))}
+              onChange={(e) =>
+                player.sleep(Number(e.target.value) || e.target.value)
+              }
             >
               <option value="0">{t("sleepOff")}</option>
-              {[15, 30, 60].map((n) => (
+              <option value="section">{t("sleepSection")}</option>
+              {[15, 30, 45, 60].map((n) => (
                 <option key={n} value={n}>
                   {t("minutes", { n })}
                 </option>
@@ -185,9 +192,7 @@ export default function PlayerBar({
           <div className="player-preparation">
             <p>
               <span>{t(prepared >= total ? "complete" : "progressLabel")}</span>
-              <strong>
-                {prepared} / {total}
-              </strong>
+              <strong>{Math.floor((100 * prepared) / total)}%</strong>
             </p>
             <progress
               aria-label={t("progressLabel")}
@@ -195,26 +200,63 @@ export default function PlayerBar({
               max={total}
             />
           </div>
-          {prepared < total && (
-            <button
-              onClick={() =>
-                preparing
-                  ? queue.pause()
-                  : queue
-                      .prepare(book.id, position.chapter, 0)
-                      .catch((e) => api.setError(errorCode(e)))
-              }
-              disabled={!voiceReady}
-            >
-              {t(
-                preparing
-                  ? "pausePreparation"
-                  : preparation.status === "paused"
-                    ? "resumePreparation"
-                    : "prepare",
-              )}
-            </button>
-          )}
+          <div className="button-row">
+            {prepared < total && (
+              <button
+                className="small"
+                onClick={() =>
+                  preparing
+                    ? queue.pause()
+                    : queue
+                        .prepare(book.id, position.chapter, 0)
+                        .catch((e) => api.setError(errorCode(e)))
+                }
+                disabled={!voiceReady}
+              >
+                {t(
+                  preparing
+                    ? "pausePreparation"
+                    : preparation.status === "paused"
+                      ? "resumePreparation"
+                      : "prepare",
+                )}
+              </button>
+            )}
+            {saving?.id === book.id ? (
+              <button className="small" onClick={api.cancelSaving}>
+                <LoaderCircle className="spin" size={16} aria-hidden="true" />
+                {t("savingAudio", {
+                  percent: Math.floor((100 * saving.done) / saving.total),
+                })}
+                <X size={16} aria-hidden="true" />
+                <span className="sr-only">{t("cancel")}</span>
+              </button>
+            ) : (
+              <>
+                <button
+                  className="small"
+                  disabled={!voiceReady || !!saving}
+                  onClick={() => save(row.chapter)}
+                >
+                  <Download size={16} aria-hidden="true" />
+                  {t("saveSection")}
+                </button>
+                <button
+                  className="small"
+                  disabled={!voiceReady || !!saving}
+                  onClick={() => save()}
+                >
+                  <Download size={16} aria-hidden="true" />
+                  {t("saveBook")}
+                </button>
+              </>
+            )}
+            {prepared > 0 && !saving && (
+              <button className="small ghost" onClick={() => setDeleting(true)}>
+                {t("deleteAudio", { size: bytes(audioBytes) })}
+              </button>
+            )}
+          </div>
           <p className="fine-print">
             {preparing && preparation.eta > 0
               ? `${t("eta", { time: duration(preparation.eta) })} `
@@ -225,6 +267,29 @@ export default function PlayerBar({
             {t("preparingNote")}
           </p>
         </div>
+      )}
+      {deleting && (
+        <Modal
+          title={t("deleteAudioTitle")}
+          closeLabel={t("close")}
+          onClose={() => setDeleting(false)}
+        >
+          <p>{t("deleteAudioBody", { size: bytes(audioBytes) })}</p>
+          <div className="button-row modal-actions">
+            <button onClick={() => setDeleting(false)}>{t("cancel")}</button>
+            <button
+              className="danger"
+              onClick={() => {
+                setDeleting(false);
+                api
+                  .deleteAudio(book.id)
+                  .catch((e) => api.setError(errorCode(e)));
+              }}
+            >
+              {t("deleteAudioConfirm")}
+            </button>
+          </div>
+        </Modal>
       )}
     </section>
   );

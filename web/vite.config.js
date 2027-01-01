@@ -64,6 +64,7 @@ export default defineConfig(({ command }) => ({
       workbox: {
         globPatterns: [
           "**/*.{js,mjs,css,html,svg,woff2,json,png,jpg,webmanifest,txt,xml}",
+          "assets/mp3-*.wasm",
         ],
         // English and Spanish need the Latin fonts only.
         // The introduction page comes from the network, so it is never out of date.

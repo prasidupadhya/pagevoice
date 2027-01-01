@@ -16,6 +16,7 @@ import {
   Keyboard,
   Maximize2,
   Minimize2,
+  Undo2,
 } from "lucide-react";
 import Modal from "./Modal";
 import Page from "./Page";
@@ -25,13 +26,22 @@ import VoicePanel from "./VoicePanel";
 import PlayerBar from "./PlayerBar";
 import { fold, findMatches, MIN_QUERY } from "./find";
 import { voicesFor } from "../offline/voices";
-import { errorCode, progressOf } from "../offline/format";
+import {
+  errorCode,
+  progressOf,
+  sectionSeconds,
+  timeText,
+} from "../offline/format";
+import { RATES } from "./prefs";
 import en from "../locales/en";
 
 const TABS = ["read", "explore", "voice"];
 const SHORTCUTS = [
   [["Space"], "shortcutPlay"],
-  [["J", "K"], "shortcutSentence"],
+  [["←", "→"], "shortcutSentence"],
+  [["Shift ←", "Shift →"], "shortcutSection"],
+  [["<", ">"], "shortcutSpeed"],
+  [["B"], "shortcutBookmark"],
   [["/", "Ctrl F"], "shortcutFind"],
   [["Enter", "Shift Enter"], "shortcutFindStep"],
   [["F"], "shortcutFocus"],
@@ -194,7 +204,8 @@ export default function Reader({
     [busy, setBusy] = useState(false),
     [findOpen, setFindOpen] = useState(false),
     [findQuery, setFindQuery] = useState(""),
-    [findIndex, setFindIndex] = useState(0);
+    [findIndex, setFindIndex] = useState(0),
+    [origin, setOrigin] = useState(null);
   const findField = useRef(null),
     tabs = useRef({}),
     spokenChapter = useRef(null);
@@ -206,6 +217,24 @@ export default function Reader({
       api.preparation.bookId === book.id ? api.preparation : { status: "idle" },
     position = playback.row || book.position,
     listening = ["playing", "starting", "buffering"].includes(playback.status);
+  // Listening time: of each section, and from here to the end of the book.
+  const seconds = useMemo(
+      () => book.chapters.map(sectionSeconds),
+      [book.chapters],
+    ),
+    sectionLeft = sectionSeconds({
+      sentences: book.chapters[position.chapter].sentences.slice(
+        position.sentence,
+      ),
+    }),
+    bookLeft = seconds.reduce(
+      (n, length, i) =>
+        i > position.chapter &&
+        book.analysis.sections[i]?.kind !== "back_matter"
+          ? n + length
+          : n,
+      sectionLeft,
+    );
   // Only voices in the book's language are offered for it.
   const voices = voicesFor(api.voices, book.language);
 
@@ -236,6 +265,24 @@ export default function Reader({
     setTarget({ sentence, align });
     setTab("read");
     setDrawer(false);
+  };
+  /** Offers the way back before the reader goes far. `moved` is true when the
+   * reading position goes along, and false for a look at another page. */
+  const leave = (ch, sentence, moved) => {
+    const far =
+      ch !== position.chapter || Math.abs(sentence - position.sentence) > 15;
+    if (far && !origin) setOrigin({ ...position, moved });
+  };
+  const jump = (ch, sentence = 0, align) => {
+    leave(ch, sentence, false);
+    show(ch, sentence, align);
+  };
+  const goBack = () => {
+    setOrigin(null);
+    // The voice has gone on reading where it was.
+    if (listening && !origin.moved)
+      show(position.chapter, position.sentence, "center");
+    else seek(origin.chapter, origin.sentence);
   };
   const listen = (ch, s) =>
     api.listen(book.id, ch, s).catch((e) => api.setError(errorCode(e)));
@@ -279,7 +326,7 @@ export default function Reader({
     if (!matches.length) return;
     const next = (findIndex + delta + matches.length) % matches.length;
     setFindIndex(next);
-    show(matches[next].chapter, matches[next].sentence, "center");
+    jump(matches[next].chapter, matches[next].sentence, "center");
   };
   // Jump to the first match at or after the current section as the query changes.
   useEffect(() => {
@@ -289,8 +336,19 @@ export default function Reader({
       matches.findIndex((m) => m.chapter >= chapter),
     );
     setFindIndex(first);
-    show(matches[first].chapter, matches[first].sentence, "center");
+    jump(matches[first].chapter, matches[first].sentence, "center");
   }, [matches]);
+  useEffect(() => {
+    if (!origin) return;
+    const timer = setTimeout(() => setOrigin(null), 60000);
+    return () => clearTimeout(timer);
+  }, [origin]);
+  // Get the first sentences ready while the reader looks at the page.
+  useEffect(() => {
+    api
+      .warm(book.id)
+      .catch((e) => console.warn("Not prepared ahead:", e.message));
+  }, [book.id, book.settings.voice]);
   useEffect(() => {
     if (!compact) setDrawer(false);
   }, [compact]);
@@ -338,8 +396,13 @@ export default function Reader({
         "/": openFind,
         "?": () => setHelp(true),
         f: () => setFocus(!focus),
-        j: () => api.refs.current.player.next(-1),
-        k: () => api.refs.current.player.next(1),
+        j: () => stepSentence(-1),
+        k: () => stepSentence(1),
+        ArrowLeft: () => (e.shiftKey ? stepSection(-1) : stepSentence(-1)),
+        ArrowRight: () => (e.shiftKey ? stepSection(1) : stepSentence(1)),
+        "<": () => stepRate(-1),
+        ">": () => stepRate(1),
+        b: () => bookmark(position.chapter, position.sentence),
         Escape: () => (findOpen ? closeFind() : focus && setFocus(false)),
       }[e.key.length === 1 ? e.key.toLowerCase() : e.key];
       if (!press) return;
@@ -349,6 +412,22 @@ export default function Reader({
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   });
+  const setRate = (rate) => {
+    api.refs.current.player.setRate(rate);
+    setPref("rate", rate);
+  };
+  const stepRate = (delta) => {
+    const rate = RATES[RATES.indexOf(prefs.rate) + delta];
+    if (!rate) return;
+    setRate(rate);
+    toast(t("speedNow", { rate }));
+  };
+  const stepSentence = (delta) => {
+    if (playback.row) api.refs.current.player.next(delta);
+  };
+  const stepSection = (delta) => {
+    if (book.chapters[chapter + delta]) seek(chapter + delta, 0);
+  };
   const bookmark = async (ch, s) => {
     const id = `${ch}:${s}`,
       marks = book.bookmarks || [],
@@ -375,7 +454,7 @@ export default function Reader({
     id: `panel-${tab}`,
     "aria-labelledby": `tab-${tab}`,
   };
-  const shared = { book, api, t, run, busy, toast, onShow: show };
+  const shared = { book, api, t, run, busy, toast, onShow: jump };
   return (
     <main className={`reader ${focus ? "is-focus" : ""}`}>
       <header className="reader-bar">
@@ -390,12 +469,16 @@ export default function Reader({
         <div className="reader-title">
           <strong>{book.title}</strong>
           <span>
-            {t("sectionOf", {
-              current: chapter + 1,
-              total: book.chapters.length,
-            })}
-            {" · "}
+            <span className="reader-section">
+              {t("sectionOf", {
+                current: chapter + 1,
+                total: book.chapters.length,
+              })}
+              {" · "}
+            </span>
             {t("bookProgress", { percent: progressOf({ ...book, position }) })}
+            {" · "}
+            {t("timeLeft", { time: timeText(bookLeft / prefs.rate, t) })}
           </span>
         </div>
         <div className="reader-tabs" role="tablist" aria-label={book.title}>
@@ -459,11 +542,13 @@ export default function Reader({
       <Contents
         book={book}
         chapter={chapter}
+        seconds={seconds}
+        rate={prefs.rate}
         drawer={compact}
         open={drawer}
         t={t}
         onClose={() => setDrawer(false)}
-        onShow={show}
+        onShow={jump}
       />
       {tab === "read" ? (
         <div className="read-panel" {...panel}>
@@ -495,6 +580,23 @@ export default function Reader({
             onShow={show}
             onRead={onRead}
           />
+          {origin && (
+            <div className="way-back">
+              <button onClick={goBack}>
+                <Undo2 size={16} aria-hidden="true" />
+                <span>
+                  {t("backTo", { title: book.chapters[origin.chapter].title })}
+                </span>
+              </button>
+              <button
+                className="icon-button"
+                aria-label={t("dismiss")}
+                onClick={() => setOrigin(null)}
+              >
+                <X size={16} />
+              </button>
+            </div>
+          )}
         </div>
       ) : (
         <div className="side-panel" {...panel}>
@@ -502,6 +604,7 @@ export default function Reader({
             <Explore
               {...shared}
               onListen={(ch, s) => {
+                leave(ch, s, true);
                 show(ch, s);
                 listen(ch, s);
               }}
@@ -520,12 +623,13 @@ export default function Reader({
         position={position}
         voiceReady={voices.length > 0}
         rate={prefs.rate}
-        onRate={(rate) => {
-          api.refs.current.player.setRate(rate);
-          setPref("rate", rate);
-        }}
+        secondsLeft={sectionLeft / prefs.rate}
+        onRate={setRate}
         onVoice={() => setTab("voice")}
-        onSeek={seek}
+        onSeek={(ch, s) => {
+          leave(ch, s, true);
+          seek(ch, s);
+        }}
         onLocate={() => show(position.chapter, position.sentence, "center")}
       />
       <span className="sr-only" role="status">

@@ -56,3 +56,22 @@ test("the sentence editor says why a sentence could not be read again", async ({
     .click();
   await expect(editor.getByRole("alert")).toBeVisible();
 });
+
+test("a book has its own address: reload opens it again and Back leads to the library", async ({
+  page,
+}) => {
+  await page.goto("/app/");
+  await upload(page, fixture("sample-epub3.epub"));
+  const [book] = await books(page);
+  await page.getByRole("button", { name: `Open book · ${book.title}` }).click();
+  await expect(page).toHaveTitle(`${book.title} · PageVoice`);
+  await page.reload();
+  await expect(page.locator(".reader-title strong")).toHaveText(book.title);
+  await page.goBack();
+  await expect(page.locator(".shelf-book")).toHaveCount(1);
+  await expect(page).toHaveTitle("Library · PageVoice");
+  await page.goForward();
+  await expect(page.locator(".reader")).toBeVisible();
+  await page.getByRole("button", { name: "Back to library" }).click();
+  await expect(page.locator(".shelf-book")).toHaveCount(1);
+});

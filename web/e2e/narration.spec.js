@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { readFile } from "node:fs/promises";
 import models from "../src/offline/model-assets.json" with { type: "json" };
 import {
   cachedCDN,
@@ -30,8 +31,6 @@ test("narration runs in the browser: the voice is fetched once, nothing is uploa
   const sentences = book.chapters.flatMap((c) => c.sentences);
   expect(book.settings).toMatchObject({ engine: "local", voice: "hadley" });
   await page.getByRole("button", { name: `Open book · ${book.title}` }).click();
-  // Audio is no longer exported, so there is no export tab.
-  await expect(page.getByRole("tab", { name: "Export audio" })).toHaveCount(0);
   await sentenceTool(page, "Listen from here");
   await expect(page.locator(".sentence.speaking")).toHaveCount(1, {
     timeout: 180000,
@@ -51,15 +50,22 @@ test("narration runs in the browser: the voice is fetched once, nothing is uploa
     if (url.origin !== new URL(page.url()).origin)
       expect(pinned.has(first.url())).toBe(true);
   }
+  // A section is saved as an MP3 that any player opens.
+  await page.getByRole("button", { name: "Show audio options" }).click();
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Save this section as MP3" }).click();
+  const mp3 = await readFile(await (await download).path());
+  expect((await download).suggestedFilename()).toMatch(/^\d{3} .+\.mp3$/u);
+  expect(mp3.subarray(0, 3).toString()).toBe("ID3");
+  expect(mp3.length).toBeGreaterThan(8000);
   // Prepared audio survives a reload, so narration does not start over.
   await page.reload();
-  await expect(page.locator(".shelf-book")).toHaveCount(1);
+  await expect(page.locator(".reader")).toBeVisible();
   expect(Object.keys((await books(page))[0].prepared).length).toBe(
     sentences.length,
   );
   // Once fetched, the voice works offline: a new sentence can be narrated.
   await controlledByServiceWorker(page);
-  await page.getByRole("button", { name: `Open book · ${book.title}` }).click();
   await sentenceTool(page, "Edit sentence");
   await context.setOffline(true);
   await page

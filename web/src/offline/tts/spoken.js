@@ -12,6 +12,21 @@ const romanValue = (numeral) =>
     0,
   );
 
+const escaped = (text) => text.replace(/[\\^$.*+?()[\]{}|]/gu, "\\$&");
+/** Says words the way the reader wrote them in "Pronunciation". */
+export const pronounced = (text, say = []) =>
+  say.reduce(
+    (value, [written, spoken]) =>
+      value.replace(
+        new RegExp(
+          `(?<![\\p{L}\\p{N}])${escaped(written)}(?![\\p{L}\\p{N}])`,
+          "giu",
+        ),
+        () => spoken,
+      ),
+    text,
+  );
+
 // "https://" is noise aloud, and so are citation numbers such as "[4, 12]".
 const withoutNoise = (text) =>
   text

@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 import { writeFile, mkdir } from "node:fs/promises";
 import JSZip from "jszip";
 import { cachedCDN, sentenceTool, upload, books } from "./helpers";
-test("selected chapter waits for 5 consecutive sentences, prepares ahead and deletion cancels work", async ({
+test("listening starts at the selected chapter after a sentence or two, prepares ahead and deletion cancels work", async ({
   page,
 }) => {
   await cachedCDN(page);
@@ -58,15 +58,14 @@ test("selected chapter waits for 5 consecutive sentences, prepares ahead and del
             (k) => k.startsWith("0:") || k.startsWith("1:"),
           );
         }
-        if (count < 5) expect(playing).toBe(0);
+        if (!count) expect(playing).toBe(0);
         return playing;
       },
       { timeout: 300000 },
     )
     .toBe(1);
-  expect(smallestPlaying).toBeGreaterThanOrEqual(5);
   expect(previousAtStart).toBe(false);
-  expect(smallestPlaying).toBeLessThan(57);
+  expect(smallestPlaying).toBeLessThan(23);
   await expect
     .poll(
       async () =>

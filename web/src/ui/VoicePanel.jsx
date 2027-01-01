@@ -1,7 +1,86 @@
 import { useEffect, useState } from "react";
-import { LoaderCircle, Plus, Volume2 } from "lucide-react";
+import { LoaderCircle, Plus, Volume2, X } from "lucide-react";
 import { voiceLabel } from "../offline/voices";
-import { errorCode } from "../offline/format";
+
+/** How words of this book are said: { written: spoken }. */
+function Pronunciation({ book, t, run, busy, onSay, onPreview }) {
+  const [written, setWritten] = useState(""),
+    [spoken, setSpoken] = useState("");
+  const say = book.settings.say || {};
+  return (
+    <section>
+      <h2>{t("pronunciation")}</h2>
+      <p className="muted">{t("pronunciationHelp")}</p>
+      <ul className="rows">
+        {Object.entries(say).map(([word, sound]) => (
+          <li key={word}>
+            <span>
+              {word}
+              <small>{sound}</small>
+            </span>
+            <button
+              className="icon-button"
+              disabled={busy}
+              aria-label={`${t("preview")} · ${word}`}
+              title={t("preview")}
+              onClick={() => run(() => onPreview(sound))}
+            >
+              <Volume2 size={18} />
+            </button>
+            <button
+              className="icon-button"
+              disabled={busy}
+              aria-label={`${t("removeWord")} · ${word}`}
+              title={t("removeWord")}
+              onClick={() => {
+                const rest = { ...say };
+                delete rest[word];
+                onSay(rest);
+              }}
+            >
+              <X size={18} />
+            </button>
+          </li>
+        ))}
+      </ul>
+      <form
+        className="add-row"
+        onSubmit={(e) => {
+          e.preventDefault();
+          onSay({ ...say, [written.trim()]: spoken.trim() });
+          setWritten("");
+          setSpoken("");
+        }}
+      >
+        <label>
+          {t("written")}
+          <input
+            value={written}
+            onChange={(e) => setWritten(e.target.value)}
+            placeholder="Hermione"
+            maxLength={80}
+          />
+        </label>
+        <label>
+          {t("spoken")}
+          <input
+            value={spoken}
+            onChange={(e) => setSpoken(e.target.value)}
+            placeholder="Her-my-oh-nee"
+            maxLength={120}
+          />
+        </label>
+        <button
+          type="submit"
+          disabled={busy || !written.trim() || !spoken.trim()}
+        >
+          <Plus size={16} aria-hidden="true" />
+          {t("addWord")}
+        </button>
+      </form>
+    </section>
+  );
+}
 
 export default function VoicePanel({
   book,
@@ -124,26 +203,16 @@ export default function VoicePanel({
               <option value="es">Español</option>
             </select>
           </label>
-          <label>
-            {t("buffer")}
-            <select
-              value={book.settings.buffer}
-              onChange={(e) =>
-                api
-                  .settings(book.id, { buffer: Number(e.target.value) })
-                  .catch((e) => api.setError(errorCode(e)))
-              }
-            >
-              {[2, 5, 10, 20, 40].map((n) => (
-                <option key={n} value={n}>
-                  {n} {t("sentences")}
-                </option>
-              ))}
-            </select>
-          </label>
         </div>
-        <p className="fine-print">{t("bufferHelp")}</p>
       </section>
+      <Pronunciation
+        book={book}
+        t={t}
+        run={run}
+        busy={busy}
+        onSay={(say) => run(() => api.settings(book.id, { say }))}
+        onPreview={(text) => api.preview(book, undefined, undefined, text)}
+      />
       <section>
         <h2>{t("cast")}</h2>
         <p className="muted">
@@ -173,7 +242,7 @@ export default function VoicePanel({
             </li>
           ))}
         </ul>
-        <form className="add-character" onSubmit={addCharacter}>
+        <form className="add-row" onSubmit={addCharacter}>
           <input
             aria-label={t("characterName")}
             value={name}

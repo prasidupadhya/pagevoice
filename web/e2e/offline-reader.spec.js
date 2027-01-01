@@ -31,7 +31,9 @@ test("reading, search and saved books work offline and send nothing anywhere", a
     .getByPlaceholder("Find a phrase, a place, a character…")
     .fill("lantern");
   await expect(page.locator(".search-hits article").first()).toBeVisible();
+  // A reload opens the same book again.
   await page.reload();
+  await page.getByRole("button", { name: "Back to library" }).click();
   await expect(page.locator(".shelf-book")).toHaveCount(3);
   // Let the service worker install the shell before going offline.
   await page.evaluate(() => navigator.serviceWorker.ready);

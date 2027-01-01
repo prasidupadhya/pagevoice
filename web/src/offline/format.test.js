@@ -1,5 +1,12 @@
 import { expect, it } from "vitest";
-import { duration, progressOf, relativeTime } from "./format";
+import {
+  duration,
+  fileName,
+  progressOf,
+  relativeTime,
+  sectionSeconds,
+  timeText,
+} from "./format";
 
 const book = (position, startChapter = 0) => ({
   startChapter,
@@ -41,4 +48,21 @@ it("formats durations, adding hours when needed", () => {
   expect(duration(0)).toBe("0:00");
   expect(duration(75.4)).toBe("1:15");
   expect(duration(16287)).toBe("4:31:27");
+});
+
+it("says how long a section takes to hear", () => {
+  const t = (key, { h, m, n }) =>
+    key === "hours" ? `${h} h ${m}` : `${n} min`;
+  const section = { sentences: ["a".repeat(900), "b".repeat(1800)] };
+  expect(sectionSeconds(section)).toBe(180);
+  expect(timeText(180, t)).toBe("3 min");
+  expect(timeText(2, t)).toBe("1 min");
+  expect(timeText(3599, t)).toBe("1 h 0");
+  expect(timeText(11100, t)).toBe("3 h 5");
+});
+
+it("names files so that every system accepts them", () => {
+  expect(fileName('Who? A/B: "the" \n end...', "mp3")).toBe(
+    "Who A B the end.mp3",
+  );
 });
