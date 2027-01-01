@@ -1,5 +1,13 @@
-// Narration voices for one book. A book in Spanish only gets Spanish voices and
-// an English book only English ones; voices without a language are never offered.
+/** What a voice says when it is tried. */
+export const SAMPLES = {
+  en: "A quiet room, an open book, and a voice that keeps you company.",
+  es: "Una habitación tranquila, un libro abierto y una voz que te acompaña.",
+  fr: "Une pièce calme, un livre ouvert et une voix qui vous tient compagnie.",
+  de: "Ein stilles Zimmer, ein offenes Buch und eine Stimme, die dich begleitet.",
+  it: "Una stanza tranquilla, un libro aperto e una voce che ti tiene compagnia.",
+  pt: "Um quarto tranquilo, um livro aberto e uma voz que faz companhia.",
+};
+// Narration voices for one book: only those that speak its language.
 export function voicesFor(voices, language) {
   return voices.filter((voice) => voice.locale.split("-")[0] === language);
 }

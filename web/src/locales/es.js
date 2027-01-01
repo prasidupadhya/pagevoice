@@ -194,10 +194,10 @@ export default {
   licenses: "Licencias y avisos de código fuente",
   modelLicense: "Voces y tipografías",
   creditsNames:
-    "Voces: Phonon 31M de Gradium, Apache-2.0 (inglés); Kokoro-82M, Apache-2.0, y la voz Sharvard para Piper, MIT (español); eSpeak NG, GPL-3.0. Reconocimiento de texto: Tesseract, Apache-2.0. ONNX Runtime, MIT. MP3: LAME, LGPL-2.0. Source Serif 4, Hanken Grotesk y Atkinson Hyperlegible Next, SIL OFL-1.1.",
+    "Voces: Phonon 31M de Gradium, Apache-2.0 (inglés); Kitten TTS 2 Nano de KittenML, Apache-2.0 (los demás idiomas); eSpeak NG, GPL-3.0. Reconocimiento de texto: Tesseract, Apache-2.0. ONNX Runtime, MIT. MP3: LAME, LGPL-2.0. Source Serif 4, Hanken Grotesk y Atkinson Hyperlegible Next, SIL OFL-1.1.",
   limits: "Límites",
   limitsBody:
-    "La primera escucha obtiene una voz: unos 72 MB en inglés y entre 111 y 127 MB en español. El reconocimiento de texto y la detección de hablantes pueden equivocarse. La preparación del audio puede detenerse con esta pestaña en segundo plano.",
+    "La primera escucha obtiene una voz: unos 73 MB en inglés y 53 MB en otro idioma. El reconocimiento de texto y la detección de hablantes pueden equivocarse. La preparación del audio puede detenerse con esta pestaña en segundo plano.",
   dismiss: "Descartar",
   bookProgress: "{percent}% leído",
   bookmarkSaved: "Marcador guardado",
@@ -293,7 +293,7 @@ export default {
   voiceHelp:
     "Todas las voces funcionan en este dispositivo. Cada voz se obtiene la primera vez que la usas y después funciona sin conexión. Escucha una muestra antes de elegir.",
   noVoicesForLanguage:
-    "No hay una voz de narración para el idioma de este libro. Elige inglés o español como idioma del libro.",
+    "Ninguna voz lee el idioma de este libro. Si no es el idioma correcto, elige otro en Voz y personajes.",
   voiceMale: "Masculina",
   voiceFemale: "Femenina",
   voiceUnknown: "Primero elige una voz de narración en Voz y reparto.",
@@ -314,7 +314,6 @@ export default {
   epubTextLimit: "Este EPUB supera el límite de seguridad de texto.",
   encryptedOrInvalid:
     "Este archivo está protegido, cifrado o dañado, y no se puede abrir.",
-  unsupportedLanguage: "La narración admite libros en inglés y en español.",
   ocrLoading: "Cargando el reconocimiento de texto (solo la primera vez)",
   ocrLoadFailed:
     "No se pudo obtener el reconocimiento de texto para páginas escaneadas. Revisa tu conexión e inténtalo de nuevo; solo hace falta una vez.",

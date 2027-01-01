@@ -36,6 +36,41 @@ const FRONT = new Set([
   "biografía del autor",
   "biografía",
   "biografia",
+  "préface",
+  "avant-propos",
+  "prologue",
+  "remerciements",
+  "dédicace",
+  "table des matières",
+  "sommaire",
+  "à propos de l'auteur",
+  "vorwort",
+  "einleitung",
+  "einführung",
+  "prolog",
+  "danksagung",
+  "widmung",
+  "inhalt",
+  "inhaltsverzeichnis",
+  "impressum",
+  "über den autor",
+  "über die autorin",
+  "prefazione",
+  "premessa",
+  "introduzione",
+  "prologo",
+  "ringraziamenti",
+  "dedica",
+  "indice",
+  "sommario",
+  "sull'autore",
+  "prefácio",
+  "introdução",
+  "agradecimentos",
+  "dedicatória",
+  "sumário",
+  "sobre o autor",
+  "sobre a autora",
 ]);
 const BACK = new Set([
   "index",
@@ -56,7 +91,32 @@ const BACK = new Set([
   "notas",
   "referencias",
   "glosario",
+  "bibliographie",
+  "annexe",
+  "annexes",
+  "épilogue",
+  "postface",
+  "glossaire",
+  "anhang",
+  "anmerkungen",
+  "literaturverzeichnis",
+  "nachwort",
+  "epilog",
+  "glossar",
+  "note",
+  "appendice",
+  "postfazione",
+  "riferimenti",
+  "glossario",
+  "notas",
+  "apêndice",
+  "posfácio",
+  "referências",
+  "glossário",
 ]);
+// Folded words, so without accents. German also writes "Erstes Kapitel".
+const CHAPTER = "chapter|capitulo|chapitre|kapitel|capitolo";
+const PART = "part|parte|partie|teil";
 
 function fold(value) {
   return String(value || "")
@@ -85,7 +145,12 @@ function titleKind(title) {
     });
   if (startsWithKeyword(FRONT)) return "front_matter";
   if (startsWithKeyword(BACK)) return "back_matter";
-  if (/^(?:chapter|cap[ií]tulo)\s+(?:\S+)|^(?:part|parte)\s+\S+/iu.test(value))
+  if (
+    new RegExp(
+      `^(?:${CHAPTER}|${PART})\\s+\\S|^\\S+ (?:kapitel|teil)\\b`,
+      "u",
+    ).test(value)
+  )
     return "chapter";
   return "";
 }
@@ -95,9 +160,10 @@ export function analyzeSections(book) {
   const chapters = book.chapters || [];
   const normalizedTitles = chapters.map((chapter) => fold(chapter.title));
   const firstExplicitChapter = chapters.findIndex((chapter) =>
-    /^(?:chapter|cap[ií]tulo)\s+(?:1|i|one|uno|primero)\b/iu.test(
-      fold(chapter.title),
-    ),
+    new RegExp(
+      `^(?:${CHAPTER}) (?:1|i|one|uno|primero|premier|un|eins|primo|um|primeiro)\\b|^erstes kapitel`,
+      "u",
+    ).test(fold(chapter.title)),
   );
   const sections = chapters.map((chapter, index) => {
     const title = String(chapter.title || "");
@@ -181,7 +247,9 @@ export function analyzeSections(book) {
       wordCount: words,
       flags,
       subkind:
-        /^(?:part|parte)\s+\S+/iu.test(fold(title)) && kind === "chapter"
+        new RegExp(`^(?:${PART})\\s+\\S|^\\S+ teil\\b`, "u").test(
+          fold(title),
+        ) && kind === "chapter"
           ? "part_divider"
           : null,
       review:

@@ -79,3 +79,53 @@ describe("English and Spanish sentence boundaries", () => {
     expect(splitSentences("  \n ", "es")).toEqual([]);
   });
 });
+
+describe("sentence boundaries in the other languages", () => {
+  it.each([
+    [
+      "fr",
+      "M. Dupont dit : « Je pars. » Puis il sortit. « Déjà ? » demanda-t-elle. C’était en 52 av. J.-C. à Alésia.",
+      [
+        "M. Dupont dit : « Je pars. »",
+        "Puis il sortit.",
+        "« Déjà ? » demanda-t-elle.",
+        "C’était en 52 av. J.-C. à Alésia.",
+      ],
+    ],
+    [
+      "de",
+      "Am 14. März kam Hr. Weber an. »Gehst du?«, fragte sie. „Ja.“ Er ging, z. B. nach Köln. Das war 1936. Dann kam der Krieg.",
+      [
+        "Am 14. März kam Hr. Weber an.",
+        "»Gehst du?«, fragte sie.",
+        "„Ja.“",
+        "Er ging, z. B. nach Köln.",
+        "Das war 1936.",
+        "Dann kam der Krieg.",
+      ],
+    ],
+    [
+      "it",
+      "Il sig. Rossi tacque. «Te ne vai?» chiese lei. Vedi pag. 12.",
+      ["Il sig. Rossi tacque.", "«Te ne vai?» chiese lei.", "Vedi pag. 12."],
+    ],
+    [
+      "pt",
+      "O Sr. Silva e D. Maria saíram. — Já vai? — perguntou ela.",
+      ["O Sr. Silva e D. Maria saíram.", "— Já vai?", "— perguntou ela."],
+    ],
+  ])("splits %s", (language, text, sentences) => {
+    expect(splitSentences(text, language)).toEqual(sentences);
+  });
+});
+
+it("splits languages without rules of their own where the browser does", () => {
+  expect(splitSentences("吾輩は猫である。名前はまだ無い。", "ja")).toEqual([
+    "吾輩は猫である。",
+    "名前はまだ無い。",
+  ]);
+  expect(splitSentences("Det var en gång. Hon log!", "sv")).toEqual([
+    "Det var en gång.",
+    "Hon log!",
+  ]);
+});

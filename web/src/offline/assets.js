@@ -7,13 +7,19 @@ export const ASSET_CACHE = "pagevoice-models-v1";
 // book in its language is narrated, and OCR the first time a scanned PDF is read.
 export const MODEL_GROUPS = {
   phonon: { files: [...models.phonon.assets, ...runtimes.phonon] },
-  // The Spanish voices also need eSpeak NG, which Piper's runtime carries.
-  kokoro: {
-    files: [...models.kokoro.assets, ...runtimes.piper, ...runtimes.ort],
-  },
-  sharvard: {
-    files: [...models.sharvard.assets, ...runtimes.piper, ...runtimes.ort],
-  },
+  // These voices also need eSpeak NG, which Piper's runtime carries.
+  ...Object.fromEntries(
+    ["es", "fr", "de", "it", "pt"].map((language) => [
+      `kitten-${language}`,
+      {
+        files: [
+          ...models[`kitten-${language}`].assets,
+          ...runtimes.piper,
+          ...runtimes.ort,
+        ],
+      },
+    ]),
+  ),
   ocr: { files: [...models.ocr.assets, ...runtimes.ocr] },
 };
 export const groupBytes = (id) =>

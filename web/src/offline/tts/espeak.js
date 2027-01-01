@@ -1,7 +1,6 @@
-import { spokenSpanish } from "./spoken";
 // eSpeak NG, as built for Piper (piper-phonemize), with every language's data.
-// Piper reads its phoneme ids and Kokoro its phonemes, both in Spanish. The
-// files come from a pinned npm package and are served by this site.
+// It turns text into phonemes. The files come from a pinned npm package and are
+// served by this site.
 let ready;
 export function espeak() {
   ready ||= (async () => {
@@ -23,7 +22,7 @@ export function espeak() {
         "-l",
         voice,
         "--input",
-        JSON.stringify([{ text: spokenSpanish(text) }]),
+        JSON.stringify([{ text }]),
         "--espeak_data",
         "/espeak-ng-data",
       ]);

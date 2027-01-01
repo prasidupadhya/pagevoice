@@ -1,3 +1,9 @@
+// "said Alice": the verbs that introduce a speaker, in every language read here.
+const SAID =
+    "said|asked|replied|whispered|dijo|preguntó|respondió|susurró|dit|demanda|répondit|murmura|sagte|fragte|antwortete|flüsterte|disse|chiese|rispose|sussurrò|perguntou|respondeu|sussurrou",
+  NAME = "\\p{Lu}[\\p{L}'’-]+",
+  AFTER = new RegExp(`(?:${SAID})\\s+(${NAME}(?:\\s+${NAME})?)`, "u"),
+  BEFORE = new RegExp(`(${NAME})\\s+(?:${SAID})(?!\\p{L})`, "u");
 /** Dialogue attribution is deliberately conservative and reviewable. */
 export function detectCharacters(book) {
   const counts = new Map(),
@@ -10,7 +16,7 @@ export function detectCharacters(book) {
     if (
       !cleaned ||
       cleaned.length > 50 ||
-      /^(The|This|That|He|She|They|El|Ella|Él|Los|La|It|I|We|You)$/u.test(
+      /^(The|This|That|He|She|They|It|I|We|You|El|Ella|Él|Los|La|Il|Elle|Ils|Le|Les|On|Er|Sie|Es|Der|Die|Das|Ich|Wir|Lui|Lei|Io|Ele|Ela|Eu|O|A)$/u.test(
         cleaned,
       )
     )
@@ -27,13 +33,9 @@ export function detectCharacters(book) {
   };
   for (const [chapter, c] of book.chapters.entries())
     for (const [sentence, text] of c.sentences.entries()) {
-      if (!/["“«»”]|^\s*[—–]/u.test(text)) continue;
-      const after = text.match(
-        /(?:said|asked|replied|whispered|dijo|preguntó|respondió|susurró)\s+([\p{Lu}][\p{L}'’-]+(?:\s+[\p{Lu}][\p{L}'’-]+)?)/u,
-      );
-      const before = text.match(
-        /([\p{Lu}][\p{L}'’-]+)\s+(?:said|asked|replied|dijo|preguntó|respondió)/u,
-      );
+      if (!/["“„«»”]|^\s*[—–]/u.test(text)) continue;
+      const after = text.match(AFTER),
+        before = text.match(BEFORE);
       const name = add(
         after?.[1] || before?.[1] || "",
         { chapter, sentence },

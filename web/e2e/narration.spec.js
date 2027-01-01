@@ -92,18 +92,18 @@ test("the voice tab offers only voices in the book's language", async ({
   await page.goto("/app/");
   await upload(page, fixture("sample-es.epub"));
   const [book] = await books(page);
-  expect(book.settings.voice).toBe("ef_dora");
+  expect(book.settings.voice).toBe("elena");
   await page.getByRole("button", { name: `Open book · ${book.title}` }).click();
   await page.getByRole("tab", { name: "Voice & cast", exact: true }).click();
   const voices = page.locator(".voices li");
-  await expect(voices).toHaveCount(3);
-  await expect(voices).toContainText(["Dora", "Alex", "Sharvard"]);
+  await expect(voices).toHaveCount(4);
+  await expect(voices).toContainText(["Elena", "Mateo", "Sofia", "Pablo"]);
   for (const text of await voices.allTextContents())
     expect(text).toContain("European Spanish");
-  await expect(page.getByRole("radio", { name: /^Dora/ })).toBeChecked();
+  await expect(page.getByRole("radio", { name: /^Elena/ })).toBeChecked();
 });
 
-test("a Spanish book is narrated by Dora, its default Kokoro voice", async ({
+test("a Spanish book is narrated by Elena, its default voice", async ({
   page,
 }) => {
   await cachedCDN(page);
@@ -126,7 +126,7 @@ test("a Spanish book is narrated by Dora, its default Kokoro voice", async ({
     expect(r.duration).toBeGreaterThan(words * 0.2);
     expect(r.duration).toBeLessThan(words * 1.5 + 1);
   }
-  expect((await books(page))[0].settings.voice).toBe("ef_dora");
+  expect((await books(page))[0].settings.voice).toBe("elena");
   expect(logs.filter((l) => /Narration failed|skipped/u.test(l))).toEqual([]);
   expect(errors).toEqual([]);
 });

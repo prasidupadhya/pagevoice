@@ -36,38 +36,43 @@ const book = (patch = {}) => ({
   ...patch,
 });
 
-it("offers on-device voices for both book languages, each with pinned files", () => {
+it("offers on-device voices for every book language, each with pinned files", () => {
   expect(voicesFor(VOICES, "en").length).toBe(9);
-  expect(voicesFor(VOICES, "es").map((v) => v.id)).toEqual([
-    "ef_dora",
-    "em_alex",
-    "sharvard:1",
-  ]);
-  // Spanish has female voices as well as male ones.
-  expect(
-    voicesFor(VOICES, "es").filter((v) => v.gender === "female").length,
-  ).toBe(2);
+  // Every other language has voices of both kinds, and the first is the default.
+  for (const [language, first] of Object.entries({
+    es: "elena",
+    fr: "nicolas",
+    de: "mia",
+    it: "francesca",
+    pt: "larissa",
+  })) {
+    const voices = voicesFor(VOICES, language);
+    expect(defaultVoice(language)).toBe(first);
+    expect(new Set(voices.map((v) => v.gender)).size).toBe(2);
+    expect(voices.every((v) => v.model === `kitten-${language}`)).toBe(true);
+  }
   expect(defaultVoice("en")).toBe("hadley");
-  expect(defaultVoice("es")).toBe("ef_dora");
-  expect(defaultVoice("fr")).toBe("");
-  // Every voice has its own pinned file, except the Piper model's speakers.
-  for (const v of VOICES)
-    expect(
-      MODEL_GROUPS[modelFor(v.id)].files.some((f) =>
-        f.path?.includes(v.id.split(":")[0]),
-      ),
-    ).toBe(true);
+  expect(defaultVoice("nl")).toBe("");
+  // The English voices are a file each; the others are in their model's pack.
+  for (const v of voicesFor(VOICES, "en"))
+    expect(MODEL_GROUPS.phonon.files.some((f) => f.path?.includes(v.id))).toBe(
+      true,
+    );
   expect(Object.keys(MODEL_GROUPS)).toEqual([
     "phonon",
-    "kokoro",
-    "sharvard",
+    "kitten-es",
+    "kitten-fr",
+    "kitten-de",
+    "kitten-it",
+    "kitten-pt",
     "ocr",
   ]);
 });
 
 it("reads books saved with a replaced voice in the closest current one", () => {
   expect(voiceById("af_heart").id).toBe("hadley");
-  expect(modelFor("davefx")).toBe("kokoro");
+  expect(voiceById("ef_dora").id).toBe("elena");
+  expect(modelFor("sharvard:1")).toBe("kitten-es");
   const settings = {
     engine: "local",
     voice: "bm_george",
@@ -139,12 +144,12 @@ it("knows which voice files a book needs, including cast voices", () => {
         language: "es",
         settings: {
           voice: "ef_dora",
-          cast: { Ana: "sharvard:1" },
+          cast: { Ana: "em_alex" },
           buffer: 5,
         },
       }),
     ),
-  ).toEqual(["kokoro", "sharvard"]);
+  ).toEqual(["kitten-es"]);
 });
 
 it("starts with what the device's speed needs", () => {

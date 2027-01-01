@@ -47,7 +47,7 @@ const backupBook = record(
   {
     id: only((v) => /^[\w-]{1,80}$/u.test(v)),
     title: text,
-    language: only((v) => ["en", "es"].includes(v)),
+    language: only((v) => /^[a-z]{2,3}$/u.test(v)),
     chapters: only((v) => v?.length > 0 && Array.isArray(v)),
   },
   {

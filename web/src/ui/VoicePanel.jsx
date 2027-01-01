@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { LoaderCircle, Plus, Volume2, X } from "lucide-react";
+import { LANGUAGES } from "../browser/languages";
 import { voiceLabel } from "../offline/voices";
 
 /** How words of this book are said: { written: spoken }. */
@@ -199,8 +200,18 @@ export default function VoicePanel({
                 run(() => api.changeLanguage(book.id, e.target.value))
               }
             >
-              <option value="en">English</option>
-              <option value="es">Español</option>
+              {!(book.language in LANGUAGES) && (
+                <option value={book.language}>
+                  {new Intl.DisplayNames([locale], { type: "language" }).of(
+                    book.language,
+                  )}
+                </option>
+              )}
+              {Object.entries(LANGUAGES).map(([code, name]) => (
+                <option value={code} key={code}>
+                  {name}
+                </option>
+              ))}
             </select>
           </label>
         </div>
