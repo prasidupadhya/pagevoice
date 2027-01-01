@@ -243,6 +243,7 @@ export default function App() {
   };
   const openSample = ({ file, title }) =>
     perform(async () => {
+      setAdding(null);
       const filename = `${title}.epub`,
         own = api.books.find((b) => b.filename === filename);
       if (own) return openBook(own.id);
@@ -646,10 +647,12 @@ export default function App() {
       {adding && (
         <AddBook
           t={t}
+          locale={prefs.locale}
           pasted={adding.text}
           sessionOnly={api.refs.current.store.sessionOnly}
           onFile={chooseFile}
           onText={(file, keep) => addFiles([file], keep)}
+          onSample={openSample}
           onClose={() => setAdding(null)}
         />
       )}

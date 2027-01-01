@@ -103,6 +103,7 @@ export default defineConfig(({ command }) => ({
           "index.html",
           "og-image.png",
           "screenshots/**",
+          "samples/**",
           "sw-update.js",
         ],
         importScripts: ["/sw-update.js"],

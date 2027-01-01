@@ -135,6 +135,7 @@ const BACK = new Set([
   "सन्दर्भसूची",
   "शब्दार्थ",
   "अनुक्रमणिका",
+  "श्रेय",
 ]);
 // Folded words, so without accents. German also writes "Erstes Kapitel", and
 // so do Hindi and Nepali. \b knows only the Latin letters.

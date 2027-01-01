@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { MoreVertical, Play, Plus, Search } from "lucide-react";
 import { progressOf, secondsLeft, timeText } from "../offline/format";
-import { FREE_BOOKS, samplesFor } from "./samples";
+import FreeBooks from "./FreeBooks";
 
 // Books without a cover image get cloth in one of these colours.
 const CLOTH = [
@@ -80,37 +80,7 @@ function EmptyLibrary({ t, locale, busy, onChoose, onPaste, onSample }) {
       </section>
       <section className="samples" aria-labelledby="samples-title">
         <h2 id="samples-title">{t("samples")}</h2>
-        <ul>
-          {samplesFor(locale).map((sample) => (
-            <li key={sample.file}>
-              <button onClick={() => onSample(sample)} disabled={busy}>
-                <img
-                  className="cover"
-                  src={`/samples/${sample.file}.jpg`}
-                  alt=""
-                />
-                <span>
-                  <strong lang={sample.language}>{sample.title}</strong>
-                  <span>{sample.author}</span>
-                  <small className="muted">
-                    {sample.languageName} · {timeText(sample.minutes * 60, t)}
-                  </small>
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-        <p className="muted">
-          {t("freeBooks")}{" "}
-          {FREE_BOOKS.map(([name, url], i) => (
-            <span key={url}>
-              {i > 0 && " · "}
-              <a href={url} target="_blank" rel="noreferrer">
-                {name}
-              </a>
-            </span>
-          ))}
-        </p>
+        <FreeBooks {...{ t, locale, busy, onSample }} />
       </section>
     </div>
   );

@@ -325,6 +325,7 @@ export default {
   titleHint: "Taken from the first line if you leave it empty",
   addText: "Add text",
   samples: "No book at hand? Try one of these",
+  freeShelf: "Free books",
   freeBooks: "Thousands more, free:",
   listen: "Listen",
   finishedBook: "Finished",
