@@ -34,6 +34,20 @@ export const fileName = (title, extension) =>
     .trim()
     .slice(0, 120)
     .replace(/[. ]+$/u, "")}.${extension}`;
+/** A pasted text as a file. Without a title it takes the first line. */
+export function textFile(text, title) {
+  const [first, ...rest] = text.trim().split("\n"),
+    heading = first.trim(),
+    own = heading.length <= 80 && rest.join("").trim();
+  return new File(
+    [!title.trim() && own ? rest.join("\n") : text],
+    fileName(
+      title.trim() ||
+        (own ? heading : `${heading.slice(0, 60).replace(/\s+\S*$/u, "")}…`),
+      "txt",
+    ),
+  );
+}
 export function downloadBlob(blob, name) {
   const url = URL.createObjectURL(blob),
     a = document.createElement("a");
@@ -44,13 +58,29 @@ export function downloadBlob(blob, name) {
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+/** What the shelf needs to know about a book's sections; the text itself may not
+ * be loaded. Listening ends before the notes and the index. */
+export const outlineOf = ({ chapters, analysis }) =>
+  chapters.map((c, i) => ({
+    title: c.title,
+    length: c.sentences.length,
+    seconds:
+      analysis?.sections[i]?.kind === "back_matter"
+        ? 0
+        : Math.round(sectionSeconds(c)),
+  }));
+/** How long the rest of a book takes to listen to. */
+export const secondsLeft = ({ outline, position }) =>
+  outline.slice(position.chapter).reduce((total, section, i) => {
+    // Earlier versions did not keep the time. A sentence takes about 6 seconds.
+    const { length, seconds = length * 6 } = section,
+      left = i ? 1 : 1 - position.sentence / Math.max(1, length);
+    return total + seconds * left;
+  }, 0);
 // Progress is measured from the detected start of the content, so skipped front
 // matter (title pages, contents) does not make a new book look partly read.
 export function progressOf(book) {
-  // Saved books carry a section outline; the text itself may not be loaded.
-  const lengths = book.outline
-      ? book.outline.map((c) => c.length)
-      : book.chapters.map((c) => c.sentences.length),
+  const lengths = (book.outline || outlineOf(book)).map((c) => c.length),
     before = (n) => lengths.slice(0, n).reduce((a, b) => a + b, 0),
     start = before(Math.min(book.startChapter || 0, book.position.chapter)),
     total = before(lengths.length) - start;

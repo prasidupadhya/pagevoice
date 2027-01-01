@@ -38,7 +38,6 @@ test("listening starts at the selected chapter after a sentence or two, prepares
     buffer: await z.generateAsync({ type: "nodebuffer" }),
   });
   const [book] = await books(page);
-  await page.getByRole("button", { name: `Open book · ${book.title}` }).click();
   await page
     .locator(".contents")
     .getByRole("button", { name: /^3 Chapter 3/ })
@@ -80,12 +79,9 @@ test("listening starts at the selected chapter after a sentence or two, prepares
     .getByRole("button", { name: "Back to library", exact: true })
     .click();
   await page
-    .getByRole("button", { name: `Remove book · ${book.title}`, exact: true })
+    .getByRole("button", { name: `Book details · ${book.title}`, exact: true })
     .click();
-  await page.getByRole("dialog").getByRole("textbox").fill(book.title);
-  await page
-    .getByRole("button", { name: "Remove from this browser", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Remove book", exact: true }).click();
   await expect
     .poll(async () => (await books(page)).length, { timeout: 15000 })
     .toBe(0);

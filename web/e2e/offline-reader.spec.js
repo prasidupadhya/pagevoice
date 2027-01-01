@@ -1,5 +1,11 @@
 import { test, expect } from "@playwright/test";
-import { controlledByServiceWorker, fixture, upload, books } from "./helpers";
+import {
+  controlledByServiceWorker,
+  fixture,
+  toLibrary,
+  upload,
+  books,
+} from "./helpers";
 
 test("reading, search and saved books work offline and send nothing anywhere", async ({
   page,
@@ -17,16 +23,21 @@ test("reading, search and saved books work offline and send nothing anywhere", a
   await expect(
     page.getByRole("heading", { name: "Add a book to start reading." }),
   ).toBeVisible();
-  await upload(page, fixture("sample-epub3.epub"));
-  await upload(page, fixture("native-text.pdf"));
-  await upload(page, fixture("sample-es.epub"));
+  for (const name of [
+    "sample-epub3.epub",
+    "native-text.pdf",
+    "sample-es.epub",
+  ]) {
+    await upload(page, fixture(name));
+    await toLibrary(page);
+  }
   await expect(page.locator(".shelf-book")).toHaveCount(3);
   const [english] = (await books(page)).filter((b) => b.language === "en");
   await page
     .getByRole("button", { name: `Open book · ${english.title}` })
     .last()
     .click();
-  await page.getByRole("tab", { name: "Explore", exact: true }).click();
+  await page.getByRole("tab", { name: "Search", exact: true }).click();
   await page
     .getByPlaceholder("Find a phrase, a place, a character…")
     .fill("lantern");
@@ -47,7 +58,7 @@ test("reading, search and saved books work offline and send nothing anywhere", a
     .last()
     .click();
   await expect(page.locator(".sentence").first()).toBeVisible();
-  await page.getByRole("tab", { name: "Explore", exact: true }).click();
+  await page.getByRole("tab", { name: "Search", exact: true }).click();
   await page
     .getByPlaceholder("Find a phrase, a place, a character…")
     .fill("lantern");

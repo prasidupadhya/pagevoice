@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
-import { Plus, Trash2, Search } from "lucide-react";
-import { progressOf, relativeTime } from "../offline/format";
+import { MoreVertical, Play, Plus, Search } from "lucide-react";
+import { progressOf, secondsLeft, timeText } from "../offline/format";
+import { FREE_BOOKS, samplesFor } from "./samples";
 
 // Books without a cover image get cloth in one of these colours.
 const CLOTH = [
@@ -27,18 +28,17 @@ function BookCover({ book, store }) {
   );
 }
 
-const startedText = (book, t) => {
-  const percent = progressOf(book);
-  return book.lastOpened || percent > 0
-    ? t("bookProgress", { percent })
-    : t("notStarted");
-};
-const extentOf = (book, t) =>
-  book.pageCount
-    ? t(book.pageCount === 1 ? "pageOne" : "pages", { n: book.pageCount })
-    : t(book.outline.length === 1 ? "sectionOne" : "sectionsCount", {
-        n: book.outline.length,
-      });
+/** "Not started · 5 h 20 min" or "12% read · 4 h 40 min left". */
+function statusOf(book, rate, t) {
+  const percent = progressOf(book),
+    time = timeText(secondsLeft(book) / rate, t);
+  if (percent === 100) return t("finishedBook");
+  if (percent)
+    return `${t("bookProgress", { percent })} · ${t("timeLeft", { time })}`;
+  return book.lastOpened
+    ? t("timeLeft", { time })
+    : `${t("notStarted")} · ${time}`;
+}
 
 const SORTS = {
   opened: (a, b) => (b.lastOpened || b.created) - (a.lastOpened || a.created),
@@ -50,28 +50,69 @@ const SORTS = {
   progress: (a, b) => progressOf(b) - progressOf(a),
 };
 
-function EmptyLibrary({ t, busy, onChoose }) {
+function EmptyLibrary({ t, locale, busy, onChoose, onPaste, onSample }) {
   return (
-    <section className="empty-room" aria-labelledby="empty-title">
-      <h1 id="empty-title">{t("empty")}</h1>
-      <p>{t("emptyBody")}</p>
-      <button
-        className="drop-well"
-        onClick={() => onChoose(true)}
-        disabled={busy}
-      >
-        <strong>{t("chooseBook")}</strong>
-        <span>{t("dropHint")}</span>
-        <small>{t("formats")}</small>
-      </button>
-      <button
-        className="text-button"
-        onClick={() => onChoose(false)}
-        disabled={busy}
-      >
-        {t("sessionOpen")}
-      </button>
-    </section>
+    <div className="empty-room">
+      <section aria-labelledby="empty-title">
+        <h1 id="empty-title">{t("empty")}</h1>
+        <p>{t("emptyBody")}</p>
+        <button
+          className="drop-well"
+          onClick={() => onChoose(true)}
+          disabled={busy}
+        >
+          <strong>{t("choose")}</strong>
+          <span>{t("dropHint")}</span>
+          <small>{t("formats")}</small>
+        </button>
+        <div className="button-row">
+          <button className="text-button" onClick={onPaste} disabled={busy}>
+            {t("pasteText")}
+          </button>
+          <button
+            className="text-button"
+            onClick={() => onChoose(false)}
+            disabled={busy}
+          >
+            {t("sessionOpen")}
+          </button>
+        </div>
+      </section>
+      <section className="samples" aria-labelledby="samples-title">
+        <h2 id="samples-title">{t("samples")}</h2>
+        <ul>
+          {samplesFor(locale).map((sample) => (
+            <li key={sample.file}>
+              <button onClick={() => onSample(sample)} disabled={busy}>
+                <img
+                  className="cover"
+                  src={`/samples/${sample.file}.jpg`}
+                  alt=""
+                />
+                <span>
+                  <strong lang={sample.language}>{sample.title}</strong>
+                  <span>{sample.author}</span>
+                  <small className="muted">
+                    {sample.languageName} · {timeText(sample.minutes * 60, t)}
+                  </small>
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+        <p className="muted">
+          {t("freeBooks")}{" "}
+          {FREE_BOOKS.map(([name, url], i) => (
+            <span key={url}>
+              {i > 0 && " · "}
+              <a href={url} target="_blank" rel="noreferrer">
+                {name}
+              </a>
+            </span>
+          ))}
+        </p>
+      </section>
+    </div>
   );
 }
 
@@ -80,11 +121,15 @@ export default function Shelf({
   store,
   t,
   locale,
+  rate,
   busy,
   onOpen,
-  onDelete,
+  onListen,
+  onDetails,
   onAdd,
+  onPaste,
   onChoose,
+  onSample,
 }) {
   const [query, setQuery] = useState(""),
     [sort, setSort] = useState("opened");
@@ -104,7 +149,9 @@ export default function Shelf({
     [books],
   );
   if (!books.length)
-    return <EmptyLibrary t={t} busy={busy} onChoose={onChoose} />;
+    return (
+      <EmptyLibrary {...{ t, locale, busy, onChoose, onPaste, onSample }} />
+    );
   return (
     <>
       {recent && (
@@ -114,23 +161,25 @@ export default function Shelf({
             <h2 id="continue-title">{t("continueReading")}</h2>
             <p className="continue-title">{recent.title}</p>
             <p className="muted">
-              {[
-                recent.author,
-                recent.outline[recent.position.chapter]?.title,
-                startedText(recent, t),
-              ]
-                .filter(Boolean)
-                .join(" · ")}
+              {recent.outline[recent.position.chapter]?.title}
             </p>
             <progress
               value={progressOf(recent)}
               max="100"
-              aria-label={startedText(recent, t)}
+              aria-label={t("bookProgress", { percent: progressOf(recent) })}
             />
-            <button className="primary" onClick={() => onOpen(recent.id)}>
-              {t("continue")}
-              <span className="sr-only"> · {recent.title}</span>
-            </button>
+            <p className="muted">{statusOf(recent, rate, t)}</p>
+            <div className="button-row">
+              <button className="primary" onClick={() => onOpen(recent.id)}>
+                {t("continue")}
+                <span className="sr-only"> · {recent.title}</span>
+              </button>
+              <button onClick={() => onListen(recent.id)}>
+                <Play size={18} aria-hidden="true" />
+                {t("listen")}
+                <span className="sr-only"> · {recent.title}</span>
+              </button>
+            </div>
           </div>
         </section>
       )}
@@ -190,30 +239,22 @@ export default function Shelf({
               >
                 <BookCover book={book} store={store} />
               </button>
-              <h2>{book.title}</h2>
-              {book.author && <p>{book.author}</p>}
+              <div className="book-caption">
+                <h2>{book.title}</h2>
+                <button
+                  className="icon-button"
+                  aria-label={`${t("bookDetails")} · ${book.title}`}
+                  title={t("bookDetails")}
+                  onClick={() => onDetails(book)}
+                >
+                  <MoreVertical size={18} />
+                </button>
+              </div>
+              {book.author && <p className="book-author">{book.author}</p>}
               <p className="muted">
-                {startedText(book, t)} · {extentOf(book, t)}
+                {statusOf(book, rate, t)}
                 {!book.keep && ` · ${t("session")}`}
               </p>
-              <p
-                className="muted"
-                title={new Date(book.lastOpened || book.created).toLocaleString(
-                  locale,
-                )}
-              >
-                {t(book.lastOpened ? "lastOpened" : "addedOn", {
-                  time: relativeTime(book.lastOpened || book.created, locale),
-                })}
-              </p>
-              <button
-                className="icon-button book-remove"
-                aria-label={`${t("remove")} · ${book.title}`}
-                title={t("remove")}
-                onClick={() => onDelete(book)}
-              >
-                <Trash2 size={18} />
-              </button>
             </li>
           ))}
         </ul>

@@ -110,6 +110,22 @@ it("leaves out what Project Gutenberg adds and starts at the first chapter", asy
   expect(book.chapters[startChapter].title).toBe("Chapter 1");
 });
 
+it("starts a collection at the story that gives it its name", async () => {
+  const book = await read(
+    {
+      a: `<h2>The Lantern</h2>${prose("key")}`,
+      b: `<h2>The Door</h2>${prose("door")}`,
+    },
+    {
+      title: "The Lantern and Other Stories",
+      toc: link("a.xhtml", "The Lantern") + link("b.xhtml", "The Door"),
+    },
+  );
+  const { sections, startChapter } = analyzeSections(book);
+  expect(sections.map((s) => s.kind)).toEqual(["chapter", "chapter"]);
+  expect(startChapter).toBe(0);
+});
+
 it.each([
   [
     "a picture of the first letter",
@@ -142,6 +158,21 @@ it("places pictures between paragraphs, with their captions", async () => {
     images: [
       { path: "O/i/one.png", alt: "A key", caption: "The key.", before: 0 },
       { path: "O/i/two.png", before: 2 },
+    ],
+  });
+});
+
+it("keeps a large picture that stands in a paragraph, with its caption", async () => {
+  const book = await read(
+    {
+      a: `<h1>1</h1>${prose("key")}<table><tr><td>The Sea</td><td><img src="sea.png" alt="The sea"/></td></tr></table><p>A sign <img src="sign.png" alt="sign"/> here.</p>`,
+    },
+    { pictures: { "sea.png": 20000, "sign.png": 3000 } },
+  );
+  expect(book.chapters[0]).toMatchObject({
+    sentences: [text("key"), "A sign here."],
+    images: [
+      { path: "O/sea.png", alt: "The sea", caption: "The Sea", before: 1 },
     ],
   });
 });

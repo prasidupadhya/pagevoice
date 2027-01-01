@@ -14,6 +14,7 @@ import { encodeWav } from "./audio";
 import { AudioPlayer } from "./player";
 import { detectCharacters } from "./knowledge";
 import { analyzeSections } from "../browser/analysis";
+import { articleOf } from "../browser/webpage";
 import { placeFinder, replaceSentence } from "../browser/paragraphs";
 import { downloadBlob, errorCode, fileName, progressOf } from "./format";
 import { loadZip } from "./backup";
@@ -143,7 +144,10 @@ export function useReader() {
     return () => window.removeEventListener("beforeunload", warn);
   }, [books]);
   // Reads one file in a worker. Rejects with the reader's error code.
-  function parse(file, ocr, language = "auto") {
+  async function parse(source, ocr, language = "auto") {
+    const file = /\.html?$/iu.test(source.name)
+      ? await articleOf(source)
+      : source;
     return new Promise((resolve, reject) => {
       const worker = new Worker(
         new URL("../browser/reader.worker.js", import.meta.url),
@@ -303,6 +307,7 @@ export function useReader() {
       await update(id, {
         ...parsed,
         author: parsed.author || book.author,
+        ...(book.named && { title: book.title, author: book.author }),
         coverBlob: cover || book.coverBlob,
         characters,
         manualSpeakers,

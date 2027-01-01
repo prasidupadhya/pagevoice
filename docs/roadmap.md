@@ -6,13 +6,17 @@ integration, no API key handling, and no model calls.
 
 ## Available today
 
-- Import PDF (text layer) and EPUB files in the browser. Scanned PDFs are read
-  with on-device text recognition, fetched the first time it is needed.
-- Read with sections, bookmarks, themes, typeface, text size and line width, and focus mode.
-- Listen with [voices](voices.md) that run on your device. No text is sent anywhere.
-  Speed, sleep timer, and sentence-level control.
+- Import EPUB, PDF, Word, Markdown, text files and saved web pages in the browser, or
+  paste a text. Scanned PDFs are read with on-device text recognition (English and
+  Spanish), fetched the first time it is needed. Two illustrated books come with the site.
+- Read with contents, pictures, bookmarks, themes, typeface, text size and line width,
+  and focus mode.
+- Listen with [voices](voices.md) in nine languages that run on your device. No text is
+  sent anywhere. Speed, sleep timer, sentence-level control, own pronunciations, and
+  export as MP3.
 - Keyword search across the book, with citations to sections and sentences.
-- Library storage in the browser, and backup and restore as ZIP files.
+- Library storage in the browser, editable titles, and backup and restore as ZIP files.
+- Installed as an app, it opens books from a folder and takes shared files and text.
 
 ## Planned: a Claude-based analysis layer
 
@@ -74,5 +78,6 @@ would break that guarantee for the text it sends, so the design must keep these 
 
 ## Other planned work
 
+- Text recognition for the other languages that have a voice.
 - Verify Safari (WebKit) behaviour in offline reload and storage on real devices.
 - Add accessibility testing with assistive technology, beyond automated checks.

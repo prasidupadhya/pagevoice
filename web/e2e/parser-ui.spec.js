@@ -14,8 +14,6 @@ test("native PDF actually parses in the bundled worker", async ({ page }) => {
         new URL("../src/browser/fixtures/native-text.pdf", import.meta.url),
       ),
     );
-  await expect(page.locator(".shelf-book")).toHaveCount(1);
-  await page.getByRole("button", { name: /Open book/ }).click();
   await expect(
     page.getByRole("heading", { name: "Chapter One: The Lantern", level: 1 }),
   ).toBeVisible();
@@ -43,7 +41,6 @@ test("an EPUB shows its pictures, and one from an earlier version can be updated
     mimeType: "application/epub+zip",
     buffer: await zip.generateAsync({ type: "nodebuffer" }),
   });
-  await page.getByRole("button", { name: /^Open book/ }).click();
   const picture = page.getByRole("img", { name: "A brass key" });
   await expect(picture).toBeVisible();
   expect(await picture.evaluate((img) => img.naturalWidth)).toBe(192);

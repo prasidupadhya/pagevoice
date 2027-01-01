@@ -44,6 +44,9 @@ async function cachedCDN(page) {
     });
   });
 }
+const toLibrary = (page) =>
+  page.getByRole("button", { name: "Back to library" }).click();
+/** Adds a book, which opens by itself when the library is showing. */
 async function upload(page, path) {
   await page.getByLabel("Choose a file", { exact: true }).setInputFiles(path);
   await expect(page.locator(".import-progress")).toHaveCount(0, {
@@ -127,6 +130,7 @@ async function stats(page) {
 export {
   fixture,
   cachedCDN,
+  toLibrary,
   upload,
   sentenceTool,
   books,

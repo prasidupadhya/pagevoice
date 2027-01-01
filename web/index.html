@@ -9,7 +9,7 @@
     <title>PageVoice: read your books, or have them read to you</title>
     <meta
       name="description"
-      content="PageVoice opens PDFs and EPUBs in your browser and reads them aloud with a voice that runs on your own device. Free, open source, no account."
+      content="PageVoice opens EPUBs, PDFs and documents in your browser and reads them aloud with a voice that runs on your own device. Free, open source, no account."
     />
     <link rel="canonical" href="https://www.pagevoice.tech/" />
     <meta
@@ -34,7 +34,7 @@
     />
     <meta
       property="og:description"
-      content="PageVoice opens PDFs and EPUBs in your browser and reads them aloud with a voice that runs on your own device. Free, open source, no account."
+      content="PageVoice opens EPUBs, PDFs and documents in your browser and reads them aloud with a voice that runs on your own device. Free, open source, no account."
     />
     <meta
       property="og:image"
@@ -53,7 +53,7 @@
     />
     <meta
       name="twitter:description"
-      content="PageVoice opens PDFs and EPUBs in your browser and reads them aloud with a voice that runs on your own device. Free, open source, no account."
+      content="PageVoice opens EPUBs, PDFs and documents in your browser and reads them aloud with a voice that runs on your own device. Free, open source, no account."
     />
     <meta
       name="twitter:image"
@@ -65,7 +65,7 @@
         "@type": "WebApplication",
         "name": "PageVoice",
         "url": "https://www.pagevoice.tech/",
-        "description": "An open-source app for reading and listening to PDFs and EPUBs.",
+        "description": "An open-source app for reading and listening to EPUBs, PDFs and documents.",
         "applicationCategory": "EducationalApplication",
         "operatingSystem": "Any modern web browser",
         "sameAs": "https://github.com/prasidupadhya/pagevoice",
@@ -90,13 +90,18 @@
         <h1>Read it, or have it read to you.</h1>
         <div class="hero-side">
           <p>
-            PageVoice opens PDFs and EPUBs in your browser and reads them aloud
-            with a voice that runs on your own device. It is free, open source,
-            and needs no account.
+            PageVoice opens EPUBs, PDFs and documents in your browser and reads
+            them aloud with a voice that runs on your own device. It is free,
+            open source, and needs no account.
           </p>
-          <a class="button primary" href="/app/" data-open-app
-            >Open PageVoice</a
-          >
+          <div class="hero-actions">
+            <a class="button primary" href="/app/" data-open-app
+              >Open PageVoice</a
+            >
+            <a href="/app/#sample=alice"
+              >Try it with <cite>Alice in Wonderland</cite></a
+            >
+          </div>
         </div>
       </section>
 
@@ -385,8 +390,8 @@
             <tr>
               <th scope="row">EPUB</th>
               <td>
-                Chapters, title, author and cover. Books with DRM cannot be
-                opened.
+                Chapters, parts, pictures, poems and the cover. Books with DRM
+                cannot be opened.
               </td>
             </tr>
             <tr>
@@ -399,6 +404,21 @@
             <tr>
               <th scope="row">Scanned PDF</th>
               <td>English and Spanish text is recognized on your device.</td>
+            </tr>
+            <tr>
+              <th scope="row">Word, Markdown</th>
+              <td>Sections come from the headings. Word pictures are shown.</td>
+            </tr>
+            <tr>
+              <th scope="row">Text</th>
+              <td>Any .txt file, or a text that you paste.</td>
+            </tr>
+            <tr>
+              <th scope="row">Web page</th>
+              <td>
+                Save an article from your browser; menus and adverts are left
+                out.
+              </td>
             </tr>
           </tbody>
         </table>

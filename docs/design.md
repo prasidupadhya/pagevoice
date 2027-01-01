@@ -26,8 +26,18 @@ three are self-hosted, under the SIL Open Font License.
 - In the reader, the bar, the contents and the player start and end on the same two
   lines (`--inset`). Tabs and play button are centred in the window. An icon button is
   wider than its icon, so it moves out until the icon is on the line.
+- A button without a border also moves out until its words are on the line.
 - The two passages of the voice sample lie in one place. Changing the language retypes
   the passage, and nothing around it moves.
+
+## The library
+
+- An empty library offers four ways in: a file, pasted text, a sample book, and places
+  with free books. A new book opens by itself.
+- The last book is on top, with one button to read on and one to listen on.
+- Every book shows how much listening time is left. Its title, author and removal are
+  behind one button. A removed book can be brought back for a moment, so nothing asks
+  for confirmation first.
 
 ## The reader
 

@@ -1,96 +1,22 @@
 import JSZip from "jszip";
-import { DOMParser } from "@xmldom/xmldom";
-import { detectLanguage } from "./languages";
 import {
-  INITIAL,
-  MAX_TEXT_CHARS,
-  ReaderError,
-  clean,
-  setOpenings,
-  splitParagraphs,
-} from "./prose";
-import {
-  fold,
-  isChapterLine,
-  isNumber,
-  sectionTitle,
-  titleAfter,
-  titleKind,
-} from "./titles";
+  attribute,
+  childElements,
+  firstNode,
+  localName,
+  meaning,
+  nodes,
+  textOf,
+  xhtml,
+  xml,
+} from "./markup";
+import { ReaderError, clean } from "./prose";
+import { isPicture, readSections } from "./sections";
+import { sectionTitle, titleAfter } from "./titles";
 
 const MAX_ENTRIES = 50_000;
 const MAX_EXPANDED_BYTES = 200 * 1024 * 1024;
 const MAX_ENTRY_BYTES = 50 * 1024 * 1024;
-// Smaller pictures are ornaments.
-const MIN_PICTURE_BYTES = 2_000;
-// Elements that start and end a run of prose. Text directly inside any of them
-// counts: many books use <div> or bare text instead of <p>.
-const BLOCKS = new Set(
-  (
-    "address article aside blockquote body caption center dd details div dl dt " +
-    "fieldset figcaption figure footer form h1 h2 h3 h4 h5 h6 header hr li " +
-    "main ol p pre section summary table tbody tfoot thead tr ul"
-  ).split(" "),
-);
-const HEADING = /^h[1-4]$/u;
-const OMIT = new Set(
-  "audio head nav noscript script style svg template video".split(" "),
-);
-// Printed page numbers and the licence Project Gutenberg adds are not the book.
-const OMIT_CLASS =
-  /(?:^|[\s-])(?:page-?n(?:um(?:ber)?|o)s?|pg-boilerplate)\b/iu;
-const CAPTION = /(?:^|\s)caption/iu;
-const VERSE = /(?:^|[\s_-])(?:poe(?:m|try)|stanza|verse|line-?group|canto)/iu;
-const GUTENBERG =
-  /^(?:\*{3} ?)?(start|end) of (?:the |this )?project gutenberg/iu;
-
-function localName(node) {
-  return String(node.localName || node.nodeName || "")
-    .split(":")
-    .pop()
-    .toLowerCase();
-}
-
-function nodes(root, name) {
-  const all = root.getElementsByTagName("*");
-  return Array.from(all).filter((node) => localName(node) === name);
-}
-
-function firstNode(root, name) {
-  return nodes(root, name)[0] || null;
-}
-
-function parseMarkup(source, type, tolerated) {
-  try {
-    const doc = new DOMParser({
-      onError(level, message) {
-        if (!tolerated.includes(level)) throw new Error(message);
-      },
-    }).parseFromString(source.replace(/^\ufeff/u, ""), type);
-    if (
-      !doc.documentElement ||
-      localName(doc.documentElement) === "parsererror" ||
-      nodes(doc, "parsererror").length
-    )
-      throw new Error("Malformed XML");
-    return doc;
-  } catch {
-    throw new ReaderError("invalidBook");
-  }
-}
-
-const xml = (source) => parseMarkup(source, "application/xml", ["warning"]);
-
-/** A content document. The XHTML type knows named entities such as &nbsp;. Books
- * with unclosed tags are read as HTML instead of being refused. */
-function xhtml(source) {
-  try {
-    return parseMarkup(source, "application/xhtml+xml", ["warning"]);
-  } catch {
-    return parseMarkup(source, "text/html", ["warning", "error"]);
-  }
-}
-
 const folderOf = (path) => path.split("/").slice(0, -1).join("/");
 
 function normalizeEntryPath(base, href) {
@@ -132,231 +58,6 @@ function resolveHref(base, href) {
     path: normalizeEntryPath(base, resource),
     fragment: decodedFragment,
   };
-}
-
-function childElements(node, name) {
-  return Array.from(node?.childNodes || []).filter(
-    (child) => child.nodeType === 1 && (!name || localName(child) === name),
-  );
-}
-
-function textOf(node) {
-  if (!node) return "";
-  if (node.nodeType === 3 || node.nodeType === 4) return node.nodeValue || "";
-  if (node.nodeType !== 1 && node.nodeType !== 9) return "";
-  if (OMIT.has(localName(node))) return "";
-  if (node.nodeType === 1 && localName(node) === "br") return " ";
-  return Array.from(node.childNodes || [])
-    .map(textOf)
-    .join("");
-}
-
-const attribute = (node, name) => node?.getAttribute?.(name) || "";
-const meaning = (node) =>
-  `${attribute(node, "epub:type")} ${attribute(node, "role")}`.toLowerCase();
-
-/** The number or sign of a note, such as [12] or a raised 3: a reader sees it, a
- * listener should not hear it. In "10" and a raised 2 the number is an exponent,
- * so it counts only when it is a link or follows a word or a full stop. */
-function isNoteMark(node, name, before) {
-  if (/noteref/u.test(meaning(node))) return true;
-  if (name !== "a" && name !== "sup") return false;
-  const text = clean(textOf(node));
-  if (name === "sup")
-    return (
-      /^[[(]?(?:\d{1,3}|[*†‡§]+)[\])]?$/u.test(text) &&
-      (firstNode(node, "a") || /(?:\p{L}{4}|[^\p{L}\p{N}\s])$/u.test(before))
-    );
-  return /^(?:\[(?:\d{1,3}|[a-z]{1,2}|[*†‡§]+)\]|[*†‡§]+)$/iu.test(text);
-}
-
-function inFigure(node) {
-  for (let up = node.parentNode; up?.nodeType === 1; up = up.parentNode)
-    if (
-      localName(up) === "figure" ||
-      /figure/u.test(meaning(up)) ||
-      /(?:^|\s)fig/iu.test(attribute(up, "class"))
-    )
-      return true;
-  return false;
-}
-
-/** Lines of text as one paragraph. Verse keeps its lines; prose that was only
- * broken to fit does not. */
-function joinLines(text, pre, poem) {
-  const lines = text
-    .split("\n")
-    .map((line) => ({ text: clean(line), indent: line.search(/\S/u) }))
-    .filter((line) => line.text);
-  const whole = [];
-  for (const line of lines) {
-    const last = whole.at(-1);
-    // The rest of a line that was too long for the page.
-    if (pre && last && line.indent > last.indent && /^\p{Ll}/u.test(line.text))
-      last.text += ` ${line.text}`;
-    else whole.push(line);
-  }
-  const short = (length) => whole.every((line) => line.text.length <= length),
-    capitals = whole.slice(1).filter((line) => !/^\p{Ll}/u.test(line.text));
-  const verse =
-    poem ||
-    (!pre && whole.length > 2 && short(50)) ||
-    (short(140) && capitals.length * 2 > whole.length - 1);
-  return whole.map((line) => line.text).join(verse ? "\n" : " ");
-}
-
-/** The document's prose in reading order, one entry per block. `ids` are the
- * link targets passed since the previous entry, so a contents link to a wrapper
- * or an empty anchor labels the text that follows it. Pictures are entries of
- * their own. */
-function collectBlocks(body) {
-  const found = [];
-  let text = "",
-    ids = [],
-    heading = null,
-    pre = null,
-    capital = "",
-    linked = 0,
-    picture = null;
-  const flush = (node) => {
-    // An empty line starts a new paragraph.
-    for (const part of text.split(/\n\s*\n/u)) {
-      const poem = VERSE.test(attribute(node, "class")),
-        value = heading ? clean(part) : joinLines(part, pre, poem);
-      if (!value) continue;
-      const verse =
-        !value.includes("\n") &&
-        value.length <= 140 &&
-        VERSE.test(attribute(node.parentNode, "class")) &&
-        node.parentNode;
-      const last = found.at(-1);
-      // Lines of a poem that each have an element of their own.
-      if (verse && last?.verse === verse && !ids.length) {
-        last.text += `\n${value}`;
-        last.linked += linked;
-      } else
-        found.push({
-          node,
-          name: localName(node),
-          text: value,
-          ids,
-          linked,
-          verse,
-        });
-      ids = [];
-      linked = 0;
-      picture = null;
-    }
-    text = "";
-  };
-  const write = (value, link) => {
-    if (capital && /\S/u.test(value)) {
-      // "W" as a picture, then "HEN": one word, or two such as "A" and "LARGE".
-      if (/^\s*[\p{L}'’]/u.test(value))
-        value = capital + INITIAL + value.trimStart();
-      capital = "";
-    }
-    if (link) linked += value.length;
-    text += value;
-  };
-  const visit = (node, container, link) => {
-    if (node.nodeType === 3 || node.nodeType === 4)
-      write(pre ? node.nodeValue : node.nodeValue.replace(/\s+/gu, " "), link);
-    if (node.nodeType !== 1) return;
-    const name = localName(node),
-      kind = attribute(node, "class");
-    const id = attribute(node, "id");
-    if (id) ids.push(id);
-    if (
-      OMIT.has(name) ||
-      OMIT_CLASS.test(kind) ||
-      /pagebreak/u.test(meaning(node)) ||
-      node.hasAttribute("hidden") ||
-      isNoteMark(node, name, text)
-    )
-      return;
-    if (name === "img") {
-      const alt = clean(attribute(node, "alt"));
-      if (/^["“‘'«„]?\p{L}$/u.test(alt)) capital = alt;
-      else if (!text.trim() && attribute(node, "src")) {
-        picture = { src: attribute(node, "src"), alt };
-        found.push({ picture });
-      }
-      return;
-    }
-    if (name === "figcaption" || (name !== "caption" && CAPTION.test(kind))) {
-      const caption = clean(textOf(node));
-      if (picture && caption) picture.caption = caption;
-      // Some books are published without their pictures.
-      if (picture || inFigure(node)) return;
-    }
-    // A heading is one entry, whatever it contains.
-    const block = BLOCKS.has(name) && !heading;
-    if (block) flush(container);
-    else if (BLOCKS.has(name) || ["td", "th"].includes(name)) text += " ";
-    else if (name === "br") text += heading ? " " : "\n";
-    if (block && HEADING.test(name)) heading = node;
-    if (name === "pre") pre = node;
-    for (const child of Array.from(node.childNodes))
-      visit(
-        child,
-        block ? node : container,
-        link || (name === "a" && !!attribute(node, "href")),
-      );
-    if (block) flush(node);
-    if (heading === node) heading = null;
-    if (pre === node) pre = null;
-  };
-  visit(body, body, false);
-  flush(body);
-  return found;
-}
-
-/** The section's text, with the place of each picture in it. Sentences never run
- * across paragraphs, except where a paragraph was broken in the middle of a
- * sentence, as in books converted from PDF. */
-function layOut({ blocks, pictures }, language) {
-  const texts = [],
-    after = [];
-  for (const text of blocks) {
-    after.push(texts.length);
-    const last = texts.at(-1);
-    if (last && /^\p{Lu}$/u.test(last) && /^\p{Ll}/u.test(text))
-      texts[texts.length - 1] += text;
-    else if (last && /[\p{L}\p{N},;-]$/u.test(last) && /^\p{Ll}/u.test(text))
-      texts[texts.length - 1] += ` ${text}`;
-    else texts.push(text);
-  }
-  const { sentences, paragraphs } = splitParagraphs(texts, language);
-  const images = pictures.map(({ block, ...picture }) => ({
-    ...picture,
-    before: paragraphs[after[block]] ?? sentences.length,
-  }));
-  return { sentences, paragraphs, ...(images.length && { images }) };
-}
-
-function semanticRole(node) {
-  for (
-    let current = node;
-    current?.nodeType === 1;
-    current = current.parentNode
-  ) {
-    const values = meaning(current);
-    if (
-      /frontmatter|preface|foreword|dedication|titlepage|copyright-page|doc-preface|doc-foreword/u.test(
-        values,
-      )
-    )
-      return "front_matter";
-    if (
-      /backmatter|endnotes|bibliography|appendix|doc-endnotes|doc-bibliography/u.test(
-        values,
-      )
-    )
-      return "back_matter";
-    if (/bodymatter|chapter|doc-chapter/u.test(values)) return "chapter";
-  }
-  return "";
 }
 
 function entrySizes(zip) {
@@ -466,20 +167,6 @@ function assetMime(path, declared) {
   );
 }
 
-/** The pieces of a content document with the title each one may open: `entry` from
- * the contents list, `heading` from the text itself. */
-function headed(blocks, entryAt) {
-  return blocks.map((block, i) => {
-    if (block.picture) return block;
-    const line = (b) => b?.text && !b.linked && isChapterLine(b.text),
-      heading =
-        (HEADING.test(block.name) && block.text.length <= 200) ||
-        // A run of them is a list of chapters.
-        (line(block) && !line(blocks[i - 1]) && !line(blocks[i + 1]));
-    return { ...block, heading, entry: entryAt(block.ids) };
-  });
-}
-
 export async function parseEpub(file, language, progress) {
   let zip;
   try {
@@ -571,174 +258,33 @@ export async function parseEpub(file, language, progress) {
       resources.filter((resource) => listed.has(resource)).length * 5 >=
       resources.length;
 
-  const chapters = [],
-    documentTitles = new Map();
-  let current = null,
-    pictures = [],
-    extractedChars = 0,
-    ended = false;
-  const close = () => {
-    if (current?.blocks.length) chapters.push(current);
-    current = null;
-  };
-  /** Starts a section, or adds to the title of one that has no text yet. */
-  const open = (next, source, role) => {
-    const above = current?.blocks.length ? null : current;
-    if (!above) close();
-    current = {
-      ...titleAfter(above, next, title),
-      source: above?.source.split("#")[0] === source ? above.source : source,
-      role: role || above?.role || "",
-      fallback: "",
-      blocks: [],
-      pictures: [],
-      linked: 0,
-    };
-  };
-  const pictureFor = (resource, { src, alt, caption }) => {
+  const pictureAt = (resource, href, inline) => {
     try {
-      const { path } = resolveHref(folderOf(resource), src),
-        size = zip.file(path)?._data?.uncompressedSize;
-      return path !== coverPath && size >= MIN_PICTURE_BYTES
-        ? { path, ...(alt && { alt }), ...(caption && { caption }) }
-        : null;
+      const { path } = resolveHref(folderOf(resource), href);
+      return path !== coverPath && isPicture(zip, path, inline) ? path : null;
     } catch {
       return null;
     }
   };
-  for (const [index, resource] of resources.entries()) {
-    if (ended) break;
-    const doc = xhtml(await entryText(zip, resource)),
-      body = firstNode(doc, "body") || doc.documentElement,
-      documentTitle = clean(textOf(firstNode(doc, "title"))),
-      role = semanticRole(body),
-      entry = navigation.get(`${resource}#`);
-    documentTitles.set(
-      documentTitle,
-      (documentTitles.get(documentTitle) || 0) + 1,
-    );
-    if (
-      entry ||
-      !complete ||
-      !current?.blocks.length ||
-      (role && role !== current.role) ||
-      titleKind(documentTitle)
-    ) {
-      open(entry || { title: "" }, resource, role);
-      current.fallback = documentTitle;
-    }
-    const entryAt = (ids) => {
-      const id = ids.find((id) => navigation.has(`${resource}#${id}`));
-      return id && { id, ...navigation.get(`${resource}#${id}`) };
-    };
-    let number = false;
-    for (const block of headed(collectBlocks(body), entryAt)) {
-      if (block.picture) {
-        const picture = pictureFor(resource, block.picture);
-        if (picture) pictures.push(picture);
-        continue;
-      }
-      extractedChars += block.text.length;
-      if (extractedChars > MAX_TEXT_CHARS)
-        throw new ReaderError("epubTextLimit");
-      const gutenberg = block.text.match(GUTENBERG)?.[1].toLowerCase();
-      if (gutenberg === "end" && chapters.length) {
-        ended = true;
-        break;
-      }
-      if (gutenberg === "start") {
-        chapters.length = 0;
-        pictures = [];
-        current = null;
-      }
-      const blockRole = semanticRole(block.node) || role,
-        started = current?.blocks.length > 0;
-      if (gutenberg) continue;
-      if (
-        !current ||
-        (started &&
-          blockRole !== current.role &&
-          ![blockRole, current.role].every((r) => !r || r === "chapter"))
-      )
-        open({ title: "" }, resource, blockRole);
-      else if (!started && blockRole) current.role = blockRole;
-      if (block.entry) {
-        const { id, ...next } = block.entry;
-        open(next, `${resource}#${id}`, blockRole);
-      }
-      // A chapter's name set below its number, without being a heading.
-      const name =
-        number &&
-        isNumber(current.title) &&
-        block.text.length <= 90 &&
-        (block.name !== "p" || block.text === block.text.toUpperCase());
-      number = block.heading && !HEADING.test(block.name);
-      if (block.heading || name) {
-        open(
-          { title: sectionTitle(clean(block.text)) },
-          resource + (block.ids[0] ? `#${block.ids[0]}` : ""),
-          blockRole,
-        );
-        continue;
-      }
-      if (block.entry && fold(block.text) === fold(block.entry.title)) continue;
-      current.pictures.push(
-        ...pictures.map((p) => ({ ...p, block: current.blocks.length })),
-      );
-      pictures = [];
-      current.blocks.push(block.text);
-      current.linked += block.linked;
-    }
-    if (current?.blocks.length) {
-      current.pictures.push(
-        ...pictures.map((p) => ({ ...p, block: current.blocks.length })),
-      );
-      pictures = [];
-    }
-    progress({
-      stage: "reading",
-      current: index + 1,
-      total: resources.length,
-    });
-  }
-  close();
-  if (!chapters.length) throw new ReaderError("noReadableText");
-  setOpenings(chapters);
-
-  const languageDetection = detectLanguage(
-    chapters.map((chapter) => chapter.blocks.join(" ")),
-    metadataValue("language", ""),
+  const { chapters, languageDetection } = await readSections({
+    resources,
+    markup: (resource) => entryText(zip, resource).then(xhtml),
+    title,
+    declared: metadataValue("language", ""),
     language,
-  );
-  const own = (name) =>
-    documentTitles.get(name) === 1 &&
-    !fold(name).includes(fold(title)) &&
-    !/^(?:unknown|untitled|cover|.*\.x?html?)$|project gutenberg/iu.test(name);
+    navigation,
+    complete,
+    pictureAt,
+    headpieces: true,
+    progress,
+  });
   return {
     title,
     author: metadataValue("creator", ""),
     language: languageDetection.language,
     languageDetection,
     format: "epub",
-    chapters: chapters.map((chapter) => {
-      const { part, fallback, blocks, linked } = chapter,
-        length = blocks.reduce((n, text) => n + text.length, 0);
-      return {
-        title: chapter.title || (own(fallback) ? fallback : ""),
-        ...(part && titleKind(chapter.title) !== "front_matter" && { part }),
-        source: chapter.source,
-        evidence: chapter.listed
-          ? "navigation"
-          : chapter.title
-            ? "heading"
-            : "spine",
-        // A list of links is a contents page.
-        role:
-          chapter.role ||
-          (blocks.length > 4 && linked > length * 0.6 ? "front_matter" : ""),
-        ...layOut(chapter, languageDetection.language),
-      };
-    }),
+    chapters,
     cover,
     warnings: [],
     sourceSize: file.size,

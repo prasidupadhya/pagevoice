@@ -1,6 +1,6 @@
 # PageVoice
 
-PageVoice is an open-source web app for reading and listening to PDFs and EPUBs.
+PageVoice is an open-source web app for reading and listening to EPUBs, PDFs and documents.
 It runs in the browser, reads aloud with a natural voice on your own device, and works
 offline after the first listen. Nothing is uploaded.
 
@@ -29,8 +29,8 @@ offline after the first listen. Nothing is uploaded.
 
 ## What PageVoice is
 
-PageVoice turns a PDF or EPUB into something you can read and listen to. You import a
-document, read it with sections, bookmarks and search, and play it with a local voice
+PageVoice turns a book or a document into something you can read and listen to. You import a
+file, read it with sections, bookmarks and search, and play it with a local voice
 that reads the text aloud, sentence by sentence. The sentence being spoken is
 highlighted. The document, the reading position and the generated audio are stored in
 your browser on your device.
@@ -53,8 +53,12 @@ PageVoice tries to do both in one place, without sending the document anywhere.
 
 ## What works today
 
-- Import EPUB files and PDFs, including scanned PDFs: text recognition runs in the
-  browser and is fetched automatically the first time it is needed.
+- Import EPUB, PDF, Word, Markdown, text files and saved web pages, or paste a text.
+  Scanned PDFs work too: text recognition runs in the browser and is fetched
+  automatically the first time it is needed.
+- Start without a file of your own: two illustrated classics, one in English and one in
+  Spanish, come with the site.
+- Open books with the installed app from a folder, or share them with it on Android.
 - See a book the way it was made: its chapters and parts, its pictures and captions, and
   poems line by line. Licence texts, running titles, page numbers and note marks are not
   read aloud.
@@ -65,8 +69,8 @@ PageVoice tries to do both in one place, without sending the document anywhere.
   and the sentence being spoken is highlighted.
 - Teach a voice how to say a name, and save a section or the whole book as MP3.
 - Search the whole book by keyword. Each result shows its section and sentence.
-- Keep a library in the browser, with reading progress, and back it up or restore it
-  as a ZIP file.
+- Keep a library in the browser, with the listening time left in each book, and back it
+  up or restore it as a ZIP file.
 - Read, search, open and listen to saved books offline. The voice is fetched once, the
   first time you listen.
 
@@ -124,7 +128,8 @@ What this does not guarantee:
 - A backup is a ZIP file of plain data: `library.json`, your original books, covers and
   WAV audio. Importing treats it as untrusted: every entry is measured while it is
   unpacked and compared with its checksum, only known fields are kept, and a file is
-  kept only if its first bytes are those of a PDF, EPUB, image or WAV. Nothing in it is
+  kept only if its first bytes are those of a PDF, EPUB or Word file, an image, a WAV
+  or, for a book that was a text, plain text. Nothing in it is
   run ([`backup.js`](web/src/offline/backup.js)).
 - **No generated answers.** Search finds passages. PageVoice does not summarize or
   answer questions yet.
@@ -218,6 +223,9 @@ vercel.json               Static hosting configuration for the website
 | EPUB 2 / 3 | Chapters, parts, pictures, poems, metadata and cover. DRM-protected or encrypted books are rejected. |
 | PDF with a text layer | Sections from bookmarks and headings. Two-column pages are read one column at a time, and footnotes after the text. Running titles, page numbers, contents lists and sideways margin text are removed and listed as review notes. |
 | Scanned PDF | Read with Tesseract OCR (English + Spanish), fetched automatically the first time. Multi-column or damaged scans may not be reconstructed well. |
+| Word (.docx) | Sections from the heading styles, with pictures. Deleted text, notes and the contents list are left out. |
+| Markdown, text | Sections from headings or chapter lines. Wrapped lines are joined and poems keep theirs. UTF-8, UTF-16 and the older Windows encodings for Western European languages and Russian. |
+| Saved web page | The article, without menus, adverts or scripts. |
 
 Files up to 100 MB. The language is detected automatically and can be corrected in
 **Voice & cast**. Languages without a voice can be read, but not listened to.

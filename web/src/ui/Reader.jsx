@@ -21,7 +21,7 @@ import {
 import Modal from "./Modal";
 import Page from "./Page";
 import Contents from "./Contents";
-import Explore from "./Explore";
+import SearchPanel from "./SearchPanel";
 import VoicePanel from "./VoicePanel";
 import PlayerBar from "./PlayerBar";
 import { fold, findMatches, MIN_QUERY } from "./find";
@@ -36,7 +36,7 @@ import {
 import { RATES } from "./prefs";
 import en from "../locales/en";
 
-const TABS = ["read", "explore", "voice"];
+const TABS = ["read", "search", "voice"];
 const SHORTCUTS = [
   [["Space"], "shortcutPlay"],
   [["←", "→"], "shortcutSentence"],
@@ -622,8 +622,8 @@ export default function Reader({
         </div>
       ) : (
         <div className="side-panel" {...panel}>
-          {tab === "explore" ? (
-            <Explore
+          {tab === "search" ? (
+            <SearchPanel
               {...shared}
               onListen={(ch, s) => {
                 leave(ch, s, true);

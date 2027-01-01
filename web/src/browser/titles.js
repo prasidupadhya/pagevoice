@@ -238,9 +238,12 @@ export function titleParts(title) {
 
 const same = (a, b) => fold(a) === fold(b);
 export const letters = (title) => fold(title).replace(/[^\p{L}\p{N}]/gu, "");
-/** Whether a heading is the name of the whole book. */
+/** Whether a heading is the name of the whole book. "The Happy Prince" is the
+ * first story of "The Happy Prince and Other Tales". */
 export function isBookTitle(title, bookTitle) {
-  const [a, b] = [letters(title), letters(bookTitle)];
+  const [a, b] = [letters(title), letters(bookTitle)],
+    rest = fold(bookTitle).split(fold(title))[1];
+  if (/^,? (?:and|y|et|und|e|и|और|र) /u.test(rest)) return false;
   return (
     a === b ||
     (a.length > 7 && b.includes(a)) ||
@@ -259,7 +262,10 @@ export const joined = (...titles) =>
  * and a name are one title; the name of a part is kept as `part`. `listed` says
  * that the title is from the contents list. */
 export function titleAfter(above, next, bookTitle) {
-  if (!above?.title || isBookTitle(above.title, bookTitle))
+  if (
+    !above?.title ||
+    (isBookTitle(above.title, bookTitle) && !same(above.title, next.title))
+  )
     return { ...next, part: joined(above?.part, next.part) };
   const { title, part, listed } = above,
     continues = !next.title || same(title, next.title),

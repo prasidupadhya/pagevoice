@@ -192,7 +192,7 @@ describe("browser EPUB parser", () => {
 
   it("rejects unsupported extensions and archive paths that escape the EPUB root", async () => {
     await expect(
-      parseBookFile(fileFrom(new Uint8Array([1, 2, 3]), "notes.txt")),
+      parseBookFile(fileFrom(new Uint8Array([1, 2, 3]), "notes.mobi")),
     ).rejects.toMatchObject({ code: "unsupportedFile" });
     const zip = new JSZip();
     zip.file(

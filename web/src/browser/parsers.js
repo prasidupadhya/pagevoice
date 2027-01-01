@@ -1,3 +1,4 @@
+import { parseDocument } from "./documents";
 import { parseEpub } from "./epub";
 import { SECTION } from "./languages";
 import { STRUCTURE } from "./paragraphs";
@@ -14,26 +15,29 @@ function finish(book) {
   return { ...book, structure: STRUCTURE };
 }
 
+async function parse(file, language, progress, pdfLoader, options) {
+  const extension = file?.name?.match(/\.(\w+)$/u)?.[1].toLowerCase();
+  if (/^(?:docx|html?|markdown|md|txt)$/u.test(extension))
+    return parseDocument(file, language, progress);
+  if (extension === "epub") return parseEpub(file, language, progress);
+  if (extension !== "pdf") throw new ReaderError("unsupportedFile");
+  const header = new Uint8Array(await file.slice(0, 5).arrayBuffer());
+  if (new TextDecoder().decode(header) !== "%PDF-")
+    throw new ReaderError("invalidBook");
+  return parsePdf(file, language, progress, pdfLoader, options);
+}
+
 export async function parseBookFile(
   file,
   language = "auto",
   progress = () => {},
   { pdfLoader = pdfWorkerLibrary, ...options } = {},
 ) {
-  if (!file || !/\.(pdf|epub)$/iu.test(file.name || ""))
-    throw new ReaderError("unsupportedFile");
-  if (file.size > MAX_FILE_BYTES) throw new ReaderError("fileTooLarge");
-  const lang = language;
+  if (file?.size > MAX_FILE_BYTES) throw new ReaderError("fileTooLarge");
   progress({ stage: "reading", current: 0, total: 1 });
-  if (/\.epub$/iu.test(file.name)) {
-    const book = finish(await parseEpub(file, lang, progress));
-    progress({ stage: "structuring", current: 0, total: 1 });
-    return book;
-  }
-  const header = new Uint8Array(await file.slice(0, 5).arrayBuffer());
-  if (new TextDecoder().decode(header) !== "%PDF-")
-    throw new ReaderError("invalidBook");
-  const book = finish(await parsePdf(file, lang, progress, pdfLoader, options));
+  const book = finish(
+    await parse(file, language, progress, pdfLoader, options),
+  );
   progress({ stage: "structuring", current: 0, total: 1 });
   return book;
 }
