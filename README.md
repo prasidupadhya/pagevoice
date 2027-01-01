@@ -64,9 +64,9 @@ PageVoice tries to do both in one place, without sending the document anywhere.
   read aloud.
 - Read with contents, bookmarks, search within the book, focus mode, and a choice of
   theme, typeface, text size and line width.
-- Listen with 38 voices that run on your device, in English, Spanish, French, German,
-  Italian, Portuguese, Russian, Hindi and Nepali. Speed from 0.5× to 3×, a sleep timer,
-  and the sentence being spoken is highlighted.
+- Listen with 34 voices that run on your device, in English, Spanish, French, German,
+  Italian, Portuguese, Hindi and Nepali. Speed from 0.5× to 3×, a sleep timer, and the
+  sentence being spoken is highlighted.
 - Teach a voice how to say a name, and save a section or the whole book as MP3.
 - Search the whole book by keyword. Each result shows its section and sentence.
 - Keep a library in the browser, with the listening time left in each book, and back it
@@ -122,7 +122,7 @@ What this does not guarantee:
 - **Accuracy.** Language detection, OCR, dialogue attribution and section detection
   can be wrong. The app shows these results so you can correct them.
 - **Languages.** Narration reads English, Spanish, French, German, Italian, Portuguese,
-  Russian, Hindi and Nepali. Books in other languages can be read on the page.
+  Hindi and Nepali. Books in other languages can be read on the page.
 - **Storage.** Books live in one browser on one device. There is no sync and no
   sharing. Export a backup to move your library.
 - A backup is a ZIP file of plain data: `library.json`, your original books, covers and
@@ -180,9 +180,9 @@ vercel.json               Static hosting configuration for the website
 
 **Listening**
 
-- Nine voices in English, four each in Spanish, German, Italian, Portuguese, Russian and
-  Hindi, three in French and two in Nepali. Each has a sample to play, each book keeps its own choice, and
-  characters can get their own voices. [How they were chosen](docs/voices.md).
+- Nine voices in English, four each in Spanish, German, Italian, Portuguese and Hindi,
+  three in French and two in Nepali. Each has a sample to play, each book keeps its own
+  choice, and characters can get their own voices. [How they were chosen](docs/voices.md).
 - Starts after the first sentence, and reads section titles and the pauses between
   paragraphs
 - Pronunciations for names and words, for each book
@@ -224,7 +224,7 @@ vercel.json               Static hosting configuration for the website
 | PDF with a text layer | Sections from bookmarks and headings. Two-column pages are read one column at a time, and footnotes after the text. Running titles, page numbers, contents lists and sideways margin text are removed and listed as review notes. |
 | Scanned PDF | Read with Tesseract OCR (English + Spanish), fetched automatically the first time. Multi-column or damaged scans may not be reconstructed well. |
 | Word (.docx) | Sections from the heading styles, with pictures. Deleted text, notes and the contents list are left out. |
-| Markdown, text | Sections from headings or chapter lines. Wrapped lines are joined and poems keep theirs. UTF-8, UTF-16 and the older Windows encodings for Western European languages and Russian. |
+| Markdown, text | Sections from headings or chapter lines. Wrapped lines are joined and poems keep theirs. UTF-8, UTF-16 and the older Windows encodings for Western European languages and Cyrillic. |
 | Saved web page | The article, without menus, adverts or scripts. |
 
 Files up to 100 MB. The language is detected automatically and can be corrected in

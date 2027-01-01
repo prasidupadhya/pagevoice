@@ -17,6 +17,6 @@ it("still turns text into phonemes after hundreds of sentences", async () => {
     }),
   );
   for (let i = 0; i < 200; i++) await phonemize("No sé qué decir.", "es");
-  const [line] = await phonemize("Глава I", "ru");
-  expect(line.phonemes.join("")).toBe("ɡɭavˈɑ ˈaɪ");
+  const [line] = await phonemize("Capítulo uno", "pt-br");
+  expect(line.phonemes.join("")).toBe("kˌapˈitulw ˈunʊ");
 });

@@ -89,28 +89,6 @@ it("reads abbreviations, Roman numerals and dates in every language", () => {
       "O senhor Silva e dona Maria, página 3",
     ],
     ["pt", "D. Pedro II", "dom Pedro II"],
-    // Years, centuries and days are ordinals, in the case of the next word.
-    [
-      "ru",
-      "25 июля 1865 г. он был в Риме, т. е. в Италии.",
-      "двадцать пятого июля тысяча восемьсот шестьдесят пятого года он был в Риме, то есть в Италии.",
-    ],
-    [
-      "ru",
-      "В 1900 г. и в 2003 году",
-      "В тысяча девятисотом году и в две тысячи третьем году",
-    ],
-    [
-      "ru",
-      "до конца XIX века, 1941 год",
-      "до конца девятнадцатого века, тысяча девятьсот сорок первый год",
-    ],
-    ["ru", "Глава I, стр. 7", "Глава один, страница семь"],
-    [
-      "ru",
-      "45 000 и 2 312 011",
-      "сорок пять тысяч и два миллиона триста двенадцать тысяч одиннадцать",
-    ],
     ["fr", "45 000 hommes", "45000 hommes"],
     ["de", "Im Jahr 1865", "Im Jahr 18 hundert 65"],
     ["hi", "रु. १२,५०,३५० और २०२४", "12 लाख 50 हज़ार 3 सौ 50 रुपये और 2 हज़ार 24"],
@@ -140,7 +118,7 @@ it("writes eSpeak's phonemes in the alphabet of the Kitten voices", () => {
   );
   expect(kittenPhonemes([line("ɪc\u0327 tsaɪt")], "de")).toBe("ɪç ʦIt");
   expect(kittenPhonemes([line("tʁɑ̃tsis")], "fr")).toBe("tʁɑ̃tsis");
-  expect(kittenPhonemes([line("jˈɵɭka")], "ru")).toBe("jˈølka");
+  expect(kittenPhonemes([line("kˈʌməɭ")], "hi")).toBe("kˈʌməl");
 });
 
 it("rejects takes far shorter or longer than their text", () => {

@@ -6,7 +6,7 @@ export function analyzeSections(book) {
   const normalizedTitles = chapters.map((chapter) => fold(chapter.title));
   const firstExplicitChapter = chapters.findIndex((chapter) =>
     new RegExp(
-      `^(?:${CHAPTER}) (?:1|i|one|uno|primero|premier|un|eins|primo|um|primeiro|первая|१|एक)${END}|^(?:erstes kapitel|первая глава|(?:पहला|पहिलो) (?:अध्याय|परिच्छेद))`,
+      `^(?:${CHAPTER}) (?:1|i|one|uno|primero|premier|un|eins|primo|um|primeiro|१|एक)${END}|^(?:erstes kapitel|(?:पहला|पहिलो) (?:अध्याय|परिच्छेद))`,
       "u",
     ).test(fold(chapter.title)),
   );
@@ -116,7 +116,7 @@ export function analyzeSections(book) {
       flags,
       subkind:
         new RegExp(
-          `^(?:${PART})\\s+\\S|^\\S+ (?:teil|часть|भाग|खंड|खण्ड)${END}`,
+          `^(?:${PART})\\s+\\S|^\\S+ (?:teil|भाग|खंड|खण्ड)${END}`,
           "u",
         ).test(fold(title)) && kind === "chapter"
           ? "part_divider"
